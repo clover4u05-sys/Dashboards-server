@@ -1,0 +1,3017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administration & Duty Operations Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', 'Noto Sans Myanmar', sans-serif; background: #F8FAFC; color: #0F172A; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    body.presentation-mode .hide-in-presentation { display: none !important; }
+    body.presentation-mode .presentation-banner { display: flex !important; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .shadow-sm, .shadow-md { box-shadow: none !important; border: 1px solid #E2E8F0 !important; }
+    }
+    .tab { padding: 12px 15px; white-space: nowrap; font-size: 13px; font-weight: 600; color: #94a3b8; border-bottom: 2px solid transparent; transition: all .15s; }
+    .tab:hover { color: #e2e8f0; }
+    .tab.active { color: white; border-color: #818cf8; }
+    .panel { background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .field { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 10px; font-size: 13px; background: white; }
+    .field:focus { outline: 2px solid #a5b4fc; border-color: #818cf8; }
+    .btn { padding: 9px 13px; border-radius: 9px; font-size: 12px; font-weight: 600; transition: all .15s; }
+    .primary { background: #4f46e5; color: white; }
+    .primary:hover { background: #4338ca; }
+    .secondary { background: #f1f5f9; color: #334155; }
+    .secondary:hover { background: #e2e8f0; }
+    .danger { background: #fff1f2; color: #be123c; }
+    .kpi { background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .muted { font-size: 11px; color: #64748b; }
+    .tag { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .hidden { display: none !important; }
+    .section-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- MD Presentation Mode Banner -->
+  <div class="presentation-banner hidden bg-slate-900 text-white px-6 py-2.5 items-center justify-between text-sm sticky top-0 z-50 no-print">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <b>MD Boardroom Presentation Mode — Administration & Duty</b>
+      <span class="text-slate-400 hidden sm:inline">| Executive View</span>
+    </div>
+    <button onclick="togglePresentationMode()" class="bg-white/10 hover:bg-white/20 px-3 py-1 rounded-md text-xs">Exit Presentation Mode</button>
+  </div>
+
+  <!-- Top Navigation & Global Date Range Filter -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-4">
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 p-2.5 rounded-xl"><i data-lucide="building-2" class="w-6 h-6"></i></div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold">Administration & Duty Operations Dashboard</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Executive Operational Review for Managing Director (MD) • <span id="period-label" class="text-indigo-300 font-medium">All Reporting Dates</span></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="preset" onchange="applyPreset()" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2">
+            <option value="ALL">All Dates</option>
+            <option value="MONTH">This Month</option>
+            <option value="30">Last 30 Days</option>
+            <option value="CUSTOM">Custom Range</option>
+          </select>
+          <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+            <span class="text-slate-400">From</span>
+            <input type="date" id="from" onchange="customDates()" class="bg-transparent text-white focus:outline-none" />
+            <span class="text-slate-500">–</span>
+            <span class="text-slate-400">To</span>
+            <input type="date" id="to" onchange="customDates()" class="bg-transparent text-white focus:outline-none" />
+          </div>
+          <button onclick="updateStorage()" class="hide-in-presentation bg-slate-800 border border-slate-700 text-xs px-3 py-2 rounded-lg" title="LocalStorage Size">
+            <i data-lucide="hard-drive" class="inline w-3.5 h-3.5 text-indigo-300"></i> <span id="storage">0 KB</span>
+          </button>
+          <button onclick="togglePresentationMode()" class="hide-in-presentation bg-indigo-600 hover:bg-indigo-500 text-xs px-3 py-2 rounded-lg font-medium">
+            <i data-lucide="presentation" class="inline w-4 h-4"></i> MD View
+          </button>
+          <button onclick="openConfirmModal('resetAll')" class="hide-in-presentation bg-rose-600 hover:bg-rose-500 text-xs px-3 py-2 rounded-lg font-medium">
+            <i data-lucide="trash-2" class="inline w-4 h-4"></i> Reset Data
+          </button>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 rounded-lg" title="Print Report">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <nav class="flex gap-1 overflow-x-auto hide-in-presentation">
+        <button class="tab active" data-tab="executive" onclick="switchTab('executive')">1. Executive Summary</button>
+        <button class="tab" data-tab="objectives" onclick="switchTab('objectives')">2. Objectives & Goals</button>
+        <button class="tab" data-tab="entry" onclick="switchTab('entry')">3. Data Entry & Operations</button>
+        <button class="tab" data-tab="team" onclick="switchTab('team')">4. Team Profiles & Workload</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- =====================================================================
+         TAB 1: EXECUTIVE SUMMARY (4 DISTINCT SECTIONS)
+         ===================================================================== -->
+    <section id="view-executive" class="space-y-8">
+
+      <!-- SECTION 1: OPERATIONS, TASKS & APPROVALS -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-indigo-100 text-indigo-800">Section 1</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Daily Tasks, Objectives, MD Decisions & Supply Requests</h2>
+          </div>
+          <span class="muted">Core operational execution & executive approvals</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Card 1: Daily / Routine Task % -->
+          <div class="kpi cursor-pointer hover:border-indigo-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('tasks_routine')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('tasks_routine')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Daily / Routine Task %</p>
+              <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="check-square" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-routine-pct" class="text-3xl text-slate-900">0%</b>
+              <span id="k-routine-badge" class="tag bg-indigo-50 text-indigo-700">0 / 0 Done</span>
+            </div>
+            <p class="muted mt-2">Active <b id="k-routine-active" class="text-slate-700">0</b> · Pending/Late <b id="k-routine-pending" class="text-rose-600">0</b></p>
+            <div class="h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+              <div id="bar-routine" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Objective Task % -->
+          <div class="kpi cursor-pointer hover:border-violet-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('tasks_objective')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('tasks_objective')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Objective Task %</p>
+              <span class="p-1.5 rounded-lg bg-violet-50 text-violet-600"><i data-lucide="target" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-obj-pct" class="text-3xl text-slate-900">0%</b>
+              <span id="k-obj-badge" class="tag bg-violet-50 text-violet-700">0 / 0 Done</span>
+            </div>
+            <p class="muted mt-2">Active <b id="k-obj-active" class="text-slate-700">0</b> · Pending/Late <b id="k-obj-pending" class="text-rose-600">0</b></p>
+            <div class="h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+              <div id="bar-objective" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Card 3: MD Decisions / Approvals -->
+          <div class="kpi cursor-pointer hover:border-emerald-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('approvals')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('approvals')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">MD Decisions / Approvals</p>
+              <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="stamp" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-approvals" class="text-3xl text-slate-900">0</b>
+              <span id="k-approval-rate" class="tag bg-emerald-50 text-emerald-700">0% Approved</span>
+            </div>
+            <p class="muted mt-3">Approved <b id="k-approved" class="text-emerald-700">0</b> · Pending <b id="k-pend-approval" class="text-amber-600">0</b> · Rejected <b id="k-rej-approval" class="text-rose-600">0</b></p>
+          </div>
+
+          <!-- Card 4: Supply Requests -->
+          <div class="kpi cursor-pointer hover:border-sky-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('supplies')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('supplies')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Supply Requests</p>
+              <span class="p-1.5 rounded-lg bg-sky-50 text-sky-600"><i data-lucide="package" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-supplies" class="text-3xl text-slate-900">0</b>
+              <span id="k-sup-done-rate" class="tag bg-sky-50 text-sky-700">0% Completed</span>
+            </div>
+            <p class="muted mt-2">Pending <b id="k-pend-sup" class="text-amber-600">0</b> · In Progress <b id="k-progress-sup" class="text-indigo-600">0</b></p>
+            <p class="muted mt-0.5">Completed <b id="k-done-sup" class="text-emerald-700">0</b> · Rejected <b id="k-rejected-sup" class="text-rose-600">0</b></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: ATTENDANCE & DUTY COVERAGE (VISUAL & BREAKDOWN) -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-amber-100 text-amber-800">Section 2</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Attendance & Duty Coverage Analytics</h2>
+          </div>
+          <span class="muted" id="att-calc-basis">1 Staff = 1 Count per category (Unique Staff ÷ Total Team Size)</span>
+        </div>
+
+        <!-- 4 Attendance Visual KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Leave Card -->
+          <div class="kpi cursor-pointer hover:border-amber-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_leave')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Leave</span>
+              <span id="k-leave-dept-pct" class="tag bg-amber-50 text-amber-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-leave-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-amber-700">days</span>
+              <span class="muted">(<b id="k-leave-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-leave" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-leave-impact-text" class="text-slate-700">0%</b> (<span id="k-leave-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <!-- Late Card -->
+          <div class="kpi cursor-pointer hover:border-indigo-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_late')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Late Arrivals</span>
+              <span id="k-late-dept-pct" class="tag bg-indigo-50 text-indigo-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-late-times" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-indigo-700">times</span>
+              <span class="muted">(<b id="k-late-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-late" class="h-full bg-indigo-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-late-impact-text" class="text-slate-700">0%</b> (<span id="k-late-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <!-- Unpaid Leave Card -->
+          <div class="kpi cursor-pointer hover:border-orange-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_unpaid')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Unpaid Leave</span>
+              <span id="k-unpaid-dept-pct" class="tag bg-orange-50 text-orange-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-unpaid-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-orange-700">days</span>
+              <span class="muted">(<b id="k-unpaid-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-unpaid" class="h-full bg-orange-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-unpaid-impact-text" class="text-slate-700">0%</b> (<span id="k-unpaid-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <!-- Absent Card -->
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_absent')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Absent</span>
+              <span id="k-absent-dept-pct" class="tag bg-rose-50 text-rose-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-absent-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-rose-700">days</span>
+              <span class="muted">(<b id="k-absent-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-absent" class="h-full bg-rose-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-absent-impact-text" class="text-slate-700">0%</b> (<span id="k-absent-staff-ratio">0 / 0</span>)</p>
+          </div>
+        </div>
+
+        <!-- Visual Leave Category Breakdown & Attendance Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="panel lg:col-span-7 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-800">Leave Category Breakdown (1 Staff = 1 Count)</h3>
+                  <p class="muted mt-0.5">Unique staff count & percentage per leave category across active period</p>
+                </div>
+                <button onclick="showKpiDetail('attendance')" class="btn secondary text-xs">View Full Attendance Log</button>
+              </div>
+              <div id="leave-category-bars" class="mt-4 space-y-3"></div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-4 text-xs text-slate-600">
+              <span>Total Team Size: <b id="att-team-size" class="text-slate-900">0</b> staff (1 staff = <b id="att-per-staff-pct" class="text-indigo-700">0%</b>)</span>
+              <span>Reporting Window: <b id="att-window-days" class="text-slate-900">0</b> day(s)</span>
+              <span>Total Log Entries: <b id="att-total-exceptions" class="text-slate-900">0</b></span>
+            </div>
+          </div>
+
+          <div class="panel lg:col-span-5">
+            <h3 class="font-bold text-slate-800">Attendance Distribution (Unique Staff Count)</h3>
+            <p class="muted mt-0.5">1 Staff = 1 Count comparison across Leave, Late, Unpaid Leave & Absent</p>
+            <div class="h-56 mt-3"><canvas id="attendanceChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: ASSETS & DAMAGE / INCIDENT CONTROL -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-rose-100 text-rose-800">Section 3</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Office & Vehicle Assets — Condition & Damage Estimate</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="showResolvedIncidentsModal('Office')" class="btn secondary text-xs">
+              <i data-lucide="check-circle-2" class="inline w-3.5 h-3.5 text-emerald-600"></i> Repaired Office History (<span id="btn-off-res-count">0</span>)
+            </button>
+            <button onclick="showResolvedIncidentsModal('Vehicle')" class="btn secondary text-xs">
+              <i data-lucide="check-circle-2" class="inline w-3.5 h-3.5 text-emerald-600"></i> Repaired Vehicle History (<span id="btn-veh-res-count">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Office Assets & Damage Card -->
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition border-l-4 border-l-indigo-500" role="button" tabindex="0" onclick="showKpiDetail('incidents_office')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('incidents_office')}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="muted uppercase font-bold tracking-wide">Office Assets & Damage Status</p>
+                <div class="flex items-baseline gap-3 mt-2">
+                  <div>
+                    <span class="muted block">Healthy %</span>
+                    <b id="k-off-assets-pct" class="text-2xl text-emerald-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Damaged / Issue %</span>
+                    <b id="k-off-inc-pct" class="text-2xl text-rose-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Total Stock Qty</span>
+                    <b id="k-off-assets-count" class="text-2xl text-slate-900">0</b>
+                  </div>
+                </div>
+              </div>
+              <span class="tag bg-rose-50 text-rose-700">Damaged Qty: <b id="k-off-inc-active-qty">0</b></span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-amber-50/90 border border-amber-200 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase font-bold text-amber-800 block">Estimate Repair / Damage Cost</span>
+                <span class="muted text-amber-700">Active un-repaired office items (<b id="k-off-inc-active-count">0</b> cases)</span>
+              </div>
+              <b id="k-off-est-cost" class="text-xl font-extrabold text-amber-900">0</b>
+            </div>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+              <span class="text-slate-500">Click card to inspect currently damaged items</span>
+              <span class="text-indigo-600 font-semibold">View Damaged List →</span>
+            </div>
+          </div>
+
+          <!-- Vehicle Assets & Damage Card -->
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition border-l-4 border-l-sky-500" role="button" tabindex="0" onclick="showKpiDetail('incidents_vehicle')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('incidents_vehicle')}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="muted uppercase font-bold tracking-wide">Vehicle Assets & Damage Status</p>
+                <div class="flex items-baseline gap-3 mt-2">
+                  <div>
+                    <span class="muted block">Operational %</span>
+                    <b id="k-veh-assets-pct" class="text-2xl text-emerald-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Damaged / Issue %</span>
+                    <b id="k-veh-inc-pct" class="text-2xl text-rose-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Total Fleet Qty</span>
+                    <b id="k-veh-assets-count" class="text-2xl text-slate-900">0</b>
+                  </div>
+                </div>
+              </div>
+              <span class="tag bg-rose-50 text-rose-700">Damaged Qty: <b id="k-veh-inc-active-qty">0</b></span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-amber-50/90 border border-amber-200 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase font-bold text-amber-800 block">Estimate Repair / Damage Cost</span>
+                <span class="muted text-amber-700">Active un-repaired vehicle items (<b id="k-veh-inc-active-count">0</b> cases)</span>
+              </div>
+              <b id="k-veh-est-cost" class="text-xl font-extrabold text-amber-900">0</b>
+            </div>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+              <span class="text-slate-500">Click card to inspect currently damaged vehicles</span>
+              <span class="text-indigo-600 font-semibold">View Damaged List →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4: VEHICLE FUEL ANALYTICS & PER-CAR GRAPH -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-emerald-100 text-emerald-800">Section 4</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Vehicle Fuel Consumption & Per-Car Refuel Frequency</h2>
+          </div>
+          <button onclick="showKpiDetail('vehicle_fuel_log')" class="btn secondary text-xs">View Full Fuel Log Table</button>
+        </div>
+
+        <!-- 4 Fuel KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('vehicle_fuel_log')">
+            <p class="muted uppercase font-bold">Active Vehicles Fueled</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-fuel-unique-cars" class="text-3xl text-slate-900">0</b>
+              <span class="muted">of <b id="k-fuel-registered-cars">0</b> registered</span>
+            </div>
+            <p class="muted mt-2">Distinct Car Numbers refueled</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('vehicle_fuel_log')">
+            <p class="muted uppercase font-bold">Total Refuel Times</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-veh-fuel-times" class="text-3xl text-indigo-600">0</b>
+              <span class="muted">times (<b id="k-veh-fuel-entries">0</b> entries)</span>
+            </div>
+            <p class="muted mt-2">Total fill-up frequency in period</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('vehicle_fuel_log')">
+            <p class="muted uppercase font-bold">Total Fuel Liters (L)</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-veh-fuel-liters" class="text-3xl text-emerald-600">0 L</b>
+            </div>
+            <p class="muted mt-2">Avg <b id="k-fuel-avg-liter">0 L</b> per refuel</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('vehicle_fuel_log')">
+            <p class="muted uppercase font-bold">Total Fuel Cost</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-veh-fuel-money" class="text-3xl text-slate-900">0</b>
+            </div>
+            <p class="muted mt-2">Total expenditure in selected range</p>
+          </div>
+        </div>
+
+        <!-- Per-Car Fuel Graph + Numbers Breakdown -->
+        <div class="panel space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Refuel Frequency, Liters & Money Amount by Car Number</h3>
+              <p class="muted mt-0.5">Displays Refuel Times, Total Liters (L), and Money Amount per vehicle in both chart and exact numbers</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-600 inline-block"></span> Refuel Times</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Total Liters (L)</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Money Amount</span>
+            </div>
+          </div>
+          <div class="h-80"><canvas id="fuelPerCarChart"></canvas></div>
+
+          <!-- Per-Car Exact Numbers Summary Table -->
+          <div class="border-t border-slate-100 pt-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700">Per-Vehicle Fuel Summary (Exact Numbers)</h4>
+              <span class="muted">Sorted by Money Amount</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="p-2.5">Car Number / Vehicle</th>
+                    <th class="p-2.5 text-right">Refuel Times</th>
+                    <th class="p-2.5 text-right">Total Liters (L)</th>
+                    <th class="p-2.5 text-right">Money Amount</th>
+                    <th class="p-2.5 text-right">Avg Cost / Refuel</th>
+                  </tr>
+                </thead>
+                <tbody id="fuel-per-car-summary-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 5: KEY ACTION ITEMS & DELIVERABLES (BY STAFF) -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-violet-100 text-violet-800">Section 5</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Key Action Items & Deliverables Accountability</h2>
+          </div>
+          <span class="muted">Individual owner deliverable progress, overdue count & task completion %</span>
+        </div>
+
+        <div class="panel space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Staff Deliverables, Overdue & Completion Rate (%)</h3>
+              <p class="muted mt-0.5">Tracks assigned tasks, completed count, in-progress/pending count, overdue tasks, and completion % per team member</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <span class="tag bg-slate-100 text-slate-700">Total Tasks: <b id="ka-total-tasks">0</b></span>
+              <span class="tag bg-emerald-50 text-emerald-700">Completed: <b id="ka-done-tasks">0</b></span>
+              <span class="tag bg-rose-50 text-rose-700">Overdue: <b id="ka-overdue-tasks">0</b></span>
+              <span class="tag bg-indigo-50 text-indigo-700">Overall Completion: <b id="ka-overall-pct">0%</b></span>
+            </div>
+          </div>
+
+          <!-- Per-Staff Summary Table -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-700">
+                <tr>
+                  <th class="p-3">Assigned Staff</th>
+                  <th class="p-3 text-center">Assigned</th>
+                  <th class="p-3 text-center">Completed</th>
+                  <th class="p-3 text-center">In Progress / Pending</th>
+                  <th class="p-3 text-center">Overdue</th>
+                  <th class="p-3 w-44">Task Completion %</th>
+                  <th class="p-3">Key Deliverables & Status</th>
+                </tr>
+              </thead>
+              <tbody id="key-actions-staff-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUPPLEMENTARY CHARTS & TEAM CAPACITY -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+        <div class="panel lg:col-span-5">
+          <h3 class="font-bold">Overall Task & Activity Status</h3>
+          <p class="muted mt-1">Completed, in progress, pending and overdue work</p>
+          <div class="h-60 mt-4"><canvas id="taskChart"></canvas></div>
+        </div>
+        <div class="panel lg:col-span-7">
+          <h3 class="font-bold">Departmental Incidents & Supplies</h3>
+          <p class="muted mt-1">Incidents and Supply Requests breakdown by Department</p>
+          <div class="h-60 mt-4"><canvas id="opsChart"></canvas></div>
+        </div>
+      </div>
+
+
+    </section>
+
+    <!-- =====================================================================
+         TAB 2: OBJECTIVES & GOALS
+         ===================================================================== -->
+    <section id="view-objectives" class="hidden space-y-5">
+      <div class="panel flex flex-col md:flex-row justify-between gap-3">
+        <div>
+          <span class="tag bg-indigo-50 text-indigo-700">Auto-Synced with Tasks</span>
+          <h2 class="font-bold text-lg mt-2">Departmental Objectives & Strategic Goals</h2>
+          <p class="muted mt-1">Create measurable administration and duty objectives; link an Objective Task to track execution progress.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-50 rounded-xl p-3"><span class="muted block">Total</span><b id="obj-total">0</b></div>
+          <div class="bg-emerald-50 rounded-xl p-3"><span class="muted block">Completed</span><b id="obj-done">0</b></div>
+          <div class="bg-amber-50 rounded-xl p-3"><span class="muted block">Active</span><b id="obj-active">0</b></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="obj-form" onsubmit="saveObjective(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold" id="obj-heading">Add Department Objective</h3>
+          <input type="hidden" id="obj-id" />
+          <label class="block muted">Objective ID *</label>
+          <input id="obj-code" class="field" required placeholder="ADM-OBJ-01" />
+          <label class="block muted">Objective / Goal *</label>
+          <input id="obj-title" class="field" required placeholder="Improve office service response time" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Start Date</label><input id="obj-start" type="date" class="field" required /></div>
+            <div><label class="muted">Target Date</label><input id="obj-end" type="date" class="field" required /></div>
+          </div>
+          <label class="muted">Priority</label>
+          <select id="obj-priority" class="field"><option>High</option><option selected>Medium</option><option>Low</option></select>
+          <button class="btn primary w-full">Save Objective</button>
+          <button type="button" onclick="resetObjective()" class="btn secondary w-full">Clear</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">Objectives Register</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">ID / Objective</th><th class="p-3">Linked Task</th><th class="p-3">Progress</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="obj-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 3: DATA ENTRY & OPERATIONS
+         ===================================================================== -->
+    <section id="view-entry" class="hidden space-y-5">
+      <div class="panel flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="font-bold text-lg">Administration & Duty Data Entry Center</h2>
+          <p class="muted mt-1">Maintain tasks, attendance, assets, incidents (Estimate vs. Actual cost), fuel logs, supplies and MD approvals.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportCSV()" class="btn secondary">Export CSV</button>
+          <button onclick="backupJSON()" class="btn secondary">Backup JSON</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-xl w-fit" id="entry-tabs">
+        <button class="entrytab btn primary" onclick="showEntry('tasks')">Tasks & Projects</button>
+        <button class="entrytab btn secondary" onclick="showEntry('attendance')">Attendance & Duty Roster</button>
+        <button class="entrytab btn secondary" onclick="showEntry('assets')">Assets & Facilities</button>
+        <button class="entrytab btn secondary" onclick="showEntry('incidents')">Incidents & Damage</button>
+        <button class="entrytab btn secondary" onclick="showEntry('fuel')">Fuel Log</button>
+        <button class="entrytab btn secondary" onclick="showEntry('supplies')">Supplies & Transport</button>
+        <button class="entrytab btn secondary" onclick="showEntry('approvals')">MD Approvals</button>
+      </div>
+
+      <!-- ENTRY 1: TASKS -->
+      <div id="entry-tasks" class="entrypanel grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="task-form" onsubmit="saveTask(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold" id="task-heading">Add New Task / Activity</h3>
+          <input type="hidden" id="task-id" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Task ID *</label><input id="task-code" class="field" required placeholder="ADM-001" /></div>
+            <div><label class="muted">Task Type *</label><select id="task-type" class="field" required onchange="updateTaskType()"><option value="Routine Task">Routine Task</option><option value="Objective Task">Objective Task</option></select></div>
+          </div>
+          <div id="routine-task-wrap">
+            <label class="muted">Task / Deliverable *</label>
+            <input id="task-title" class="field" placeholder="e.g. Monthly office inspection" />
+          </div>
+          <div id="objective-task-wrap" class="hidden">
+            <label class="muted">Objective & Goal *</label>
+            <select id="task-objective" class="field"><option value="">Select an available objective</option></select>
+            <p class="muted mt-1">Each objective can be assigned to only one Objective Task.</p>
+          </div>
+          <label class="muted">Assigned Member *</label>
+          <select id="task-owner" class="field" required><option value="">Select a team member</option></select>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Activity Date</label><input id="task-date" type="date" class="field" required /></div>
+            <div><label class="muted">Due Date</label><input id="task-due" type="date" class="field" required onchange="updateOverdueDays()" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Status</label><select id="task-status" class="field" onchange="updateTaskProgressControls()"><option>In Progress</option><option>Pending</option><option>Completed</option><option>Overdue</option></select></div>
+            <div><label class="muted">Priority</label><select id="task-priority" class="field"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+          </div>
+          <label class="muted">Progress (%)</label>
+          <input id="task-progress" type="number" min="1" max="99" step="1" value="50" class="field" oninput="document.getElementById('progress-label').textContent=(this.value||0)+'%'" />
+          <b id="progress-label" class="text-xs text-indigo-700">50%</b>
+          <div id="progress-help" class="muted">In Progress: enter any percentage from 1% to 99%.</div>
+          <div id="overdue-days-wrap" class="hidden">
+            <label class="muted">Days Overdue</label>
+            <input id="task-overdue-days" type="number" min="0" step="1" class="field" value="0" />
+          </div>
+          <label class="muted">Notes</label>
+          <textarea id="task-notes" class="field" rows="2"></textarea>
+          <button class="btn primary w-full">Save Task</button>
+          <button type="button" onclick="resetTask()" class="btn secondary w-full">Clear</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <div class="flex flex-wrap justify-between gap-2 mb-3">
+            <h3 class="font-bold">Task Register (<span id="task-count">0</span>)</h3>
+            <input id="task-search" oninput="renderTasks()" class="field max-w-xs" placeholder="Search task or owner" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Task / Category</th><th class="p-3">Owner</th><th class="p-3">Due</th><th class="p-3">Progress</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="task-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 2: ATTENDANCE -->
+      <div id="entry-attendance" class="entrypanel hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="attendance-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'attendance')">
+            <h3 class="font-bold">Record Leave, Absent or Late</h3>
+            <input type="hidden" id="attendance-id" />
+            <label class="muted">Staff Name *</label>
+            <select id="att-name" class="field" required><option value="">Select Staff Member</option></select>
+            <label class="muted">Record Type *</label>
+            <select id="att-record-type" class="field" required onchange="toggleAttendanceCategory()">
+              <option value="Late">Late</option>
+              <option value="Leave">Leave</option>
+              <option value="Unpaid Leave">Unpaid Leave</option>
+              <option value="Absent">Absent</option>
+            </select>
+            <div id="att-category-wrap" class="space-y-2">
+              <label class="muted">Leave Category *</label>
+              <select id="att-category" class="field"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">From Date *</label><input id="att-from" type="date" class="field" required /></div>
+              <div><label class="muted">To Date *</label><input id="att-to" type="date" class="field" required /></div>
+            </div>
+            <label class="muted">Duration (Days / Times) *</label>
+            <input id="att-duration" type="number" min="0.5" step="0.5" class="field" required placeholder="e.g. 1, 2, 0.5" />
+            <label class="muted">Remarks</label>
+            <textarea id="att-notes" class="field"></textarea>
+            <button class="btn primary w-full">Save Record</button>
+            <button type="button" onclick="resetAttendanceForm()" class="btn secondary w-full">Clear</button>
+          </form>
+
+          <div class="panel lg:col-span-8">
+            <h3 class="font-bold mb-3">Leave, Absent & Late History</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50"><tr><th class="p-3">Staff</th><th class="p-3">Type / Category</th><th class="p-3">Dates</th><th class="p-3">Duration</th><th class="p-3">Remarks</th><th class="p-3">Action</th></tr></thead>
+                <tbody id="attendance-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="font-bold">⚙️ Leave Category Configurator</h3>
+              <p class="muted">Configure Leave categories for Leave records and Section 2 breakdown.</p>
+            </div>
+            <div class="flex gap-2 w-full sm:w-auto">
+              <input id="new-leave-category" class="field sm:w-64" placeholder="e.g. Compassionate Leave" />
+              <button type="button" onclick="addLeaveCategory()" class="btn primary whitespace-nowrap">Add Leave Category</button>
+            </div>
+          </div>
+          <div>
+            <p class="muted font-semibold mb-2">Active Categories</p>
+            <div id="leave-category-list" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 3: ASSETS & VEHICLES -->
+      <div id="entry-assets" class="entrypanel hidden space-y-5">
+        <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-xl w-fit">
+          <button type="button" id="subtab-assets-office" class="btn primary" onclick="switchAssetSubTab('Office')">Office Assets</button>
+          <button type="button" id="subtab-assets-vehicle" class="btn secondary" onclick="switchAssetSubTab('Vehicle')">Vehicle Assets (Car Numbers)</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="assets-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'assets')">
+            <h3 class="font-bold" id="asset-form-heading">Office Asset / Facility Register</h3>
+            <input type="hidden" id="assets-id" />
+            <input type="hidden" id="asset-sub-type" value="Office" />
+            <div class="space-y-2">
+              <label class="muted" id="asset-name-label">Asset / Facility Name *</label>
+              <select id="asset-name" class="field" required></select>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <b class="text-xs" id="asset-config-title">⚙️ Office Asset Configurator</b>
+                <div class="flex gap-2">
+                  <input id="new-asset-name" class="field" placeholder="e.g. Laptop / YGN-1A-1234" />
+                  <button type="button" class="btn secondary" onclick="addAssetNameOption()">Add</button>
+                </div>
+                <div id="asset-name-list" class="flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">Quantity (+/-) *</label><input id="asset-qty" type="number" step="1" class="field" value="1" required /></div>
+              <div><label class="muted">Asset Entry Date *</label><input id="asset-date" type="date" class="field" required /></div>
+            </div>
+            <label class="muted">Remarks</label>
+            <textarea id="asset-notes" class="field"></textarea>
+            <button class="btn primary w-full">Save Asset</button>
+            <button type="button" onclick="resetAssetForm()" class="btn secondary w-full">Clear</button>
+          </form>
+          <div class="panel lg:col-span-8 space-y-6">
+            <div>
+              <h3 class="font-bold mb-3">Office Assets Log (<span id="office-asset-count">0</span> entries · Total Qty: <span id="office-asset-total-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50"><tr><th class="p-3">Date</th><th class="p-3">Asset Name</th><th class="p-3">Qty</th><th class="p-3">Remarks</th><th class="p-3">Actions</th></tr></thead>
+                  <tbody id="assets-office-table"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="border-t pt-5">
+              <h3 class="font-bold mb-3">Vehicle Assets / Car Numbers Log (<span id="vehicle-asset-count">0</span> entries · Total Qty: <span id="vehicle-asset-total-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50"><tr><th class="p-3">Date</th><th class="p-3">Car Number / Vehicle</th><th class="p-3">Qty</th><th class="p-3">Remarks</th><th class="p-3">Actions</th></tr></thead>
+                  <tbody id="assets-vehicle-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 4: INCIDENTS & DAMAGE (ESTIMATE VS ACTUAL COST) -->
+      <div id="entry-incidents" class="entrypanel hidden space-y-5">
+        <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-xl w-fit">
+          <button type="button" id="subtab-inc-office" class="btn primary" onclick="switchIncidentSubTab('Office')">Office Incidents & Damage</button>
+          <button type="button" id="subtab-inc-vehicle" class="btn secondary" onclick="switchIncidentSubTab('Vehicle')">Vehicle Incidents & Damage</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="incidents-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'incidents')">
+            <h3 class="font-bold" id="inc-form-heading">Office Incident / Damage Report</h3>
+            <input type="hidden" id="incidents-id" />
+            <input type="hidden" id="inc-sub-type" value="Office" />
+            <label class="muted">Incident / Damage Title *</label>
+            <input id="inc-title" class="field" required placeholder="e.g. Printer Drum Damaged / Bumper Repair" />
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">Date *</label><input id="inc-date" type="date" class="field" required /></div>
+              <div><label class="muted">Severity</label><select id="inc-severity" class="field"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            </div>
+
+            <div id="inc-office-type-wrap" class="space-y-1">
+              <label class="muted">Office Asset Name *</label>
+              <select id="inc-type" class="field"></select>
+            </div>
+            <div id="inc-vehicle-type-wrap" class="hidden space-y-1">
+              <label class="muted">Car Number / Vehicle *</label>
+              <select id="inc-veh-type" class="field"></select>
+            </div>
+
+            <div id="inc-office-dept-wrap" class="space-y-2">
+              <label class="muted">Department *</label>
+              <select id="inc-department" class="field"></select>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <b class="text-xs">⚙️ Department Configurator</b>
+                <div class="flex gap-2">
+                  <input id="new-incident-department" class="field" placeholder="Add department" />
+                  <button type="button" class="btn secondary" onclick="addConfigOption('incidentDepartments','new-incident-department','incident-department-list','inc-department')">Add</button>
+                </div>
+                <div id="incident-department-list" class="flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">Damaged Qty *</label><input id="inc-qty" type="number" min="1" step="1" class="field" value="1" required /></div>
+              <div><label class="muted">Reported By</label><input id="inc-owner" class="field" placeholder="Staff / Driver name" /></div>
+            </div>
+
+            <!-- Estimate Cost -->
+            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+              <label class="muted font-semibold text-amber-900">Estimate Cost *</label>
+              <input id="inc-estimate" type="number" min="0" step="any" class="field mt-1" value="0" required />
+              <p class="muted mt-1 text-amber-800">Status is set automatically to <b>Issue</b> (and <b>Closed</b> once closed in Register).</p>
+            </div>
+
+            <label class="muted">Action Taken / Repair Notes</label>
+            <textarea id="inc-notes" class="field" rows="2"></textarea>
+            <button class="btn primary w-full">Save Incident / Damage</button>
+            <button type="button" onclick="resetIncidentForm()" class="btn secondary w-full">Clear</button>
+          </form>
+
+          <div class="panel lg:col-span-8 space-y-6">
+            <div>
+              <h3 class="font-bold mb-3">Office Incidents & Damage Register (<span id="office-inc-count">0</span> entries · Active Issue Qty: <span id="office-inc-active-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th class="p-2.5">Date / Title</th>
+                      <th class="p-2.5">Asset / Dept</th>
+                      <th class="p-2.5">Qty</th>
+                      <th class="p-2.5">Status</th>
+                      <th class="p-2.5">Est. Cost</th>
+                      <th class="p-2.5 text-center">Closed</th>
+                      <th class="p-2.5">Actual Cost</th>
+                      <th class="p-2.5">Diff</th>
+                      <th class="p-2.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incidents-office-table"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="border-t pt-5">
+              <h3 class="font-bold mb-3">Vehicle Incidents & Damage Register (<span id="vehicle-inc-count">0</span> entries · Active Issue Qty: <span id="vehicle-inc-active-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th class="p-2.5">Date / Title</th>
+                      <th class="p-2.5">Car Number</th>
+                      <th class="p-2.5">Qty</th>
+                      <th class="p-2.5">Status</th>
+                      <th class="p-2.5">Est. Cost</th>
+                      <th class="p-2.5 text-center">Closed</th>
+                      <th class="p-2.5">Actual Cost</th>
+                      <th class="p-2.5">Diff</th>
+                      <th class="p-2.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incidents-vehicle-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 5: VEHICLE FUEL LOG -->
+      <div id="entry-fuel" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="fuel-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'fuel')">
+          <h3 class="font-bold" id="fuel-form-heading">Vehicle Fuel Entry</h3>
+          <input type="hidden" id="fuel-id" />
+          <div class="space-y-2">
+            <label class="muted">Car Number / Vehicle *</label>
+            <select id="fuel-car" class="field" required></select>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <b class="text-xs">⚙️ Car Number Configurator</b>
+              <p class="muted">Synced with Vehicle Assets; you can also add Car Numbers here.</p>
+              <div class="flex gap-2">
+                <input id="new-fuel-car" class="field" placeholder="e.g. YGN-5B-8899" />
+                <button type="button" class="btn secondary" onclick="addFuelCarOption()">Add</button>
+              </div>
+              <div id="fuel-car-list" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+          <label class="muted">Driver / Reported By *</label>
+          <input id="fuel-owner" class="field" required placeholder="Driver / Staff name" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Date *</label><input id="fuel-date" type="date" class="field" required /></div>
+            <div><label class="muted">Times Refueled *</label><input id="fuel-times" type="number" min="1" step="1" class="field" value="1" required /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Liter Amount (L) *</label><input id="fuel-liters" type="number" min="0" step="0.01" class="field" value="0" required /></div>
+            <div><label class="muted">Money Amount *</label><input id="fuel-money" type="number" min="0" step="0.01" class="field" value="0" required /></div>
+          </div>
+          <label class="muted">Notes / Receipt #</label>
+          <textarea id="fuel-notes" class="field" rows="2"></textarea>
+          <button class="btn primary w-full">Save Fuel Record</button>
+          <button type="button" onclick="resetFuelForm()" class="btn secondary w-full">Clear</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">Vehicle Fuel Log (<span id="fuel-count">0</span>)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Date</th><th class="p-3">Car Number</th><th class="p-3">Driver</th><th class="p-3">Times</th><th class="p-3">Liters</th><th class="p-3">Money</th><th class="p-3">Notes</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="fuel-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 6: SUPPLIES -->
+      <div id="entry-supplies" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'supplies')">
+          <h3 class="font-bold">Supplies / Transport Request</h3>
+          <input type="hidden" id="supplies-id" />
+          <label class="muted">Item / Service *</label>
+          <input id="sup-name" class="field" required placeholder="Stationery / Fuel / Vehicle booking" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="muted">Category *</label>
+              <select id="sup-category" class="field" required></select>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 mt-2 space-y-2">
+                <b class="text-xs">⚙️ Category Configurator</b>
+                <div class="flex gap-2">
+                  <input id="new-supply-category" class="field" placeholder="Add category" />
+                  <button type="button" class="btn secondary" onclick="addConfigOption('supplyCategories','new-supply-category','supply-category-list','sup-category')">Add</button>
+                </div>
+                <div id="supply-category-list" class="flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+            <div><label class="muted">Quantity</label><input id="sup-qty" type="number" min="0" class="field" value="1" /></div>
+          </div>
+          <div class="space-y-2">
+            <label class="muted">Department *</label>
+            <select id="sup-department" class="field" required></select>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <b class="text-xs">⚙️ Department Configurator</b>
+              <div class="flex gap-2">
+                <input id="new-supply-department" class="field" placeholder="Add department" />
+                <button type="button" class="btn secondary" onclick="addConfigOption('supplyDepartments','new-supply-department','supply-department-list','sup-department')">Add</button>
+              </div>
+              <div id="supply-department-list" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+          <label class="muted">Requested By *</label>
+          <input id="sup-owner" class="field" required placeholder="Enter requester name" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Request Date</label><input id="sup-date" type="date" class="field" /></div>
+            <div><label class="muted">Status</label><select id="sup-status" class="field"><option>Pending</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></div>
+          </div>
+          <label class="muted">Notes</label>
+          <textarea id="sup-notes" class="field"></textarea>
+          <button class="btn primary w-full">Save Request</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">Supplies & Transport Log</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Request</th><th class="p-3">Category / Qty</th><th class="p-3">Department</th><th class="p-3">Requester</th><th class="p-3">Date</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="supplies-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 7: MD APPROVALS -->
+      <div id="entry-approvals" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'approvals')">
+          <h3 class="font-bold">MD Decision / Approval Log</h3>
+          <input type="hidden" id="approvals-id" />
+          <label class="muted">Request / Decision *</label>
+          <input id="ap-title" class="field" required />
+          <label class="muted">Category</label>
+          <select id="ap-category" class="field"><option>Procurement</option><option>Staffing</option><option>Facility / Maintenance</option><option>Transport</option><option>Policy / Procedure</option><option>Other</option></select>
+          <div class="space-y-2">
+            <label class="muted">Department / Requester *</label>
+            <select id="ap-owner" class="field" required></select>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <b class="text-xs">⚙️ Requester Configurator</b>
+              <div class="flex gap-2">
+                <input id="new-approval-owner" class="field" placeholder="Add requester" />
+                <button type="button" class="btn secondary" onclick="addConfigOption('approvalOwners','new-approval-owner','approval-owner-list','ap-owner')">Add</button>
+              </div>
+              <div id="approval-owner-list" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+          <label class="muted">Date</label>
+          <input id="ap-date" type="date" class="field" />
+          <label class="muted">Decision Status</label>
+          <select id="ap-status" class="field"><option>Pending</option><option>Approved</option><option>Rejected</option><option>Completed</option></select>
+          <label class="muted">Remarks</label>
+          <textarea id="ap-notes" class="field"></textarea>
+          <button class="btn primary w-full">Save Approval</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">MD Decisions & Approvals Register</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Request / Category</th><th class="p-3">Requester</th><th class="p-3">Date</th><th class="p-3">Decision</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="approvals-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 4: TEAM PROFILES & WORKLOAD
+         ===================================================================== -->
+    <section id="view-team" class="hidden space-y-5">
+      <div class="panel flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="font-bold text-lg">Administration & Duty Team Profiles</h2>
+          <p class="muted mt-1">Staff roles, responsibilities, task ownership and department headcount for attendance %.</p>
+        </div>
+        
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="member-form" onsubmit="saveMember(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold">Team Member Profile</h3>
+          <input type="hidden" id="member-id" />
+          <label class="muted">Full Name *</label>
+          <input id="member-name" class="field" required />
+          <label class="muted">Position / Role</label>
+          <input id="member-role" class="field" placeholder="Admin Officer / Duty Supervisor" />
+          <label class="muted">Main Responsibility</label>
+          <textarea id="member-resp" class="field"></textarea>
+          <button class="btn primary w-full">Save Member</button>
+        </form>
+        <div id="team-grid" class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 content-start"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl text-xs shadow-xl hidden"></div>
+
+  <!-- Executive Detail / Damage Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/60 p-3 sm:p-6 flex items-center justify-center" onclick="if(event.target===this)closeKpiDetail()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[88vh] overflow-hidden flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b bg-slate-50">
+        <div>
+          <h2 id="detail-title" class="font-bold text-lg text-slate-900">Details</h2>
+          <p id="detail-subtitle" class="muted mt-0.5">Executive Summary details</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="detail-modal-tabs" class="hidden flex gap-1.5 bg-slate-200/80 p-1 rounded-lg"></div>
+          <button onclick="closeKpiDetail()" class="btn secondary" aria-label="Close details">✕ Close</button>
+        </div>
+      </div>
+      <div id="detail-content" class="p-4 sm:p-5 overflow-auto"></div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Confirmation / Notice Modal (No native alert/confirm) -->
+  <div id="custom-dialog" class="hidden fixed inset-0 z-[70] bg-slate-950/60 p-4 flex items-center justify-center" onclick="if(event.target===this)closeCustomDialog()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="dialog-icon-wrap" class="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="dialog-title" class="font-bold text-base text-slate-900">Notice</h3>
+          <p id="dialog-message" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button id="dialog-cancel-btn" type="button" onclick="closeCustomDialog()" class="btn secondary">Cancel</button>
+        <button id="dialog-confirm-btn" type="button" class="btn primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    const DEFAULT_LEAVE_CATEGORIES = ['Casual Leave', 'Medical Leave', 'Annual Leave', 'Unpaid Leave'];
+    const DEFAULT_OFFICE_ASSET_NAMES = ['Laptop', 'Printer', 'Office AC', 'Generator', 'Desk / Chair'];
+    const DEFAULT_VEHICLE_ASSET_NAMES = ['YGN-1A-1001 (Saloon)', 'YGN-2B-2002 (Pickup)', 'YGN-3C-3003 (Van)'];
+    const DEFAULT_FUEL_CAR_TYPES = ['YGN-1A-1001 (Saloon)', 'YGN-2B-2002 (Pickup)', 'YGN-3C-3003 (Van)'];
+    const DEFAULT_INCIDENT_TYPES = ['Security', 'Safety', 'Visitor / Access', 'Property Damage', 'Workplace', 'Other'];
+    const DEFAULT_SUPPLY_REQUESTERS = ['Admin HOD', 'Sales Department', 'Finance Department', 'HR Department', 'Operations Department'];
+    const DEFAULT_SUPPLY_CATEGORIES = ['Stationery', 'Cleaning Supplies', 'Pantry', 'Fuel', 'Transport', 'Other'];
+    const DEFAULT_APPROVAL_OWNERS = ['Administration', 'Sales Department', 'Finance Department', 'HR Department', 'Operations Department'];
+    const DEFAULT_INCIDENT_DEPARTMENTS = ['Administration', 'Sales Department', 'Finance Department', 'HR Department', 'Operations Department'];
+    const DEFAULT_SUPPLY_DEPARTMENTS = ['Administration', 'Sales Department', 'Finance Department', 'HR Department', 'Operations Department'];
+
+    const blank = () => ({
+      tasks: [],
+      objectives: [],
+      attendance: [],
+      assets: [],
+      incidents: [],
+      fuel: [],
+      supplies: [],
+      approvals: [],
+      members: [],
+      leaveCategories: [...DEFAULT_LEAVE_CATEGORIES],
+      officeAssetNames: [...DEFAULT_OFFICE_ASSET_NAMES],
+      vehicleAssetNames: [...DEFAULT_VEHICLE_ASSET_NAMES],
+      fuelCarTypes: [...DEFAULT_FUEL_CAR_TYPES],
+      incidentTypes: [...DEFAULT_INCIDENT_TYPES],
+      supplyRequesters: [...DEFAULT_SUPPLY_REQUESTERS],
+      approvalOwners: [...DEFAULT_APPROVAL_OWNERS],
+      supplyCategories: [...DEFAULT_SUPPLY_CATEGORIES],
+      incidentDepartments: [...DEFAULT_INCIDENT_DEPARTMENTS],
+      supplyDepartments: [...DEFAULT_SUPPLY_DEPARTMENTS]
+    });
+
+    let data = load();
+    let charts = {};
+
+    function parseNumericMoney(val) {
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+      const m = String(val ?? '').match(/-?\d[\d,]*(?:\.\d+)?/);
+      return m ? Number(m[0].replace(/,/g, '')) : 0;
+    }
+
+    function load() {
+      try {
+        let d = { ...blank(), ...JSON.parse(localStorage.getItem('adminDutyDashboard') || '{}') };
+        d.tasks = (d.tasks || []).map(t => {
+          let { category, ...rest } = t;
+          return { ...rest, type: t.type || 'Routine Task', objective: t.objective || null };
+        });
+        d.members = (d.members || []).map(m => {
+          let { contact, ...rest } = m;
+          return rest;
+        });
+        d.attendance = (d.attendance || []).map(a => ({
+          ...a,
+          recordType: a.recordType === 'Leave / Unpaid Leave' ? 'Leave' : (a.recordType || a.status),
+          status: a.recordType === 'Leave / Unpaid Leave' ? 'Leave' : (a.recordType || a.status),
+          duration: Number(a.duration ?? 1) || 1
+        }));
+        d.leaveCategories = Array.isArray(d.leaveCategories) ? d.leaveCategories : [...DEFAULT_LEAVE_CATEGORIES];
+        d.officeAssetNames = Array.isArray(d.officeAssetNames) ? d.officeAssetNames : [...DEFAULT_OFFICE_ASSET_NAMES];
+        d.vehicleAssetNames = Array.isArray(d.vehicleAssetNames) ? d.vehicleAssetNames : [...DEFAULT_VEHICLE_ASSET_NAMES];
+        d.fuelCarTypes = Array.isArray(d.fuelCarTypes) ? d.fuelCarTypes : [...d.vehicleAssetNames];
+        // Sync vehicleAssetNames and fuelCarTypes seamlessly
+        const mergedCars = [...new Set([...d.vehicleAssetNames, ...d.fuelCarTypes])];
+        d.vehicleAssetNames = mergedCars;
+        d.fuelCarTypes = [...mergedCars];
+
+        d.incidentTypes = Array.isArray(d.incidentTypes) ? d.incidentTypes : [...DEFAULT_INCIDENT_TYPES];
+        d.supplyRequesters = Array.isArray(d.supplyRequesters) ? d.supplyRequesters : [...DEFAULT_SUPPLY_REQUESTERS];
+        d.approvalOwners = Array.isArray(d.approvalOwners) ? d.approvalOwners : [...DEFAULT_APPROVAL_OWNERS];
+        d.supplyCategories = Array.isArray(d.supplyCategories) ? d.supplyCategories : [...DEFAULT_SUPPLY_CATEGORIES];
+        d.incidentDepartments = Array.isArray(d.incidentDepartments) ? d.incidentDepartments : [...DEFAULT_INCIDENT_DEPARTMENTS];
+        d.supplyDepartments = Array.isArray(d.supplyDepartments) ? d.supplyDepartments : [...DEFAULT_SUPPLY_DEPARTMENTS];
+
+        d.fuel = Array.isArray(d.fuel) ? d.fuel.map(f => ({
+          ...f,
+          liters: Number(f.liters ?? 0) || 0,
+          money: Number(f.money ?? 0) || 0,
+          times: Math.max(1, Number(f.times ?? 1) || 1)
+        })) : [];
+
+        d.assets = (d.assets || []).map(x => ({
+          ...x,
+          subType: (x.subType === 'Vehicle' || (x.category || '').toLowerCase() === 'vehicle') ? 'Vehicle' : 'Office',
+          qty: Number(x.qty ?? 1) || 0,
+          date: x.date || x.maintenance || today()
+        }));
+
+        d.incidents = (d.incidents || []).map(x => {
+          const est = x.estimateCost !== undefined ? Number(x.estimateCost) || 0 : parseNumericMoney(x.money);
+          const act = (x.actualCost !== undefined && x.actualCost !== '' && x.actualCost !== null) ? Number(x.actualCost) : null;
+          return {
+            ...x,
+            subType: x.subType === 'Vehicle' ? 'Vehicle' : 'Office',
+            qty: Math.max(1, Number(x.qty ?? 1) || 1),
+            department: x.department || x.owner || 'Administration',
+            estimateCost: est,
+            actualCost: Number.isFinite(act) ? act : null,
+            money: String(x.money ?? '')
+          };
+        });
+
+        d.supplies = (d.supplies || []).map(x => ({
+          ...x,
+          department: x.department || x.owner || 'Administration'
+        }));
+
+        return d;
+      } catch (e) {
+        return blank();
+      }
+    }
+
+    function persist() {
+      localStorage.setItem('adminDutyDashboard', JSON.stringify(data));
+      updateStorage();
+      render();
+    }
+
+    function updateStorage() {
+      let n = new Blob([JSON.stringify(data)]).size;
+      document.getElementById('storage').textContent = (n / 1024).toFixed(1) + ' KB';
+    }
+
+    function toast(s) {
+      let e = document.getElementById('toast');
+      e.textContent = s;
+      e.classList.remove('hidden');
+      setTimeout(() => e.classList.add('hidden'), 2400);
+    }
+
+    function esc(s = '') {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    /* Non-blocking Dialog Helpers */
+    function showNotice(msg, title = 'Notice') {
+      document.getElementById('dialog-title').textContent = title;
+      document.getElementById('dialog-message').textContent = msg;
+      document.getElementById('dialog-cancel-btn').classList.add('hidden');
+      const btn = document.getElementById('dialog-confirm-btn');
+      btn.textContent = 'OK';
+      btn.className = 'btn primary';
+      btn.onclick = () => closeCustomDialog();
+      document.getElementById('custom-dialog').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function showConfirm(msg, onConfirm, title = 'Confirm Action', danger = true) {
+      document.getElementById('dialog-title').textContent = title;
+      document.getElementById('dialog-message').textContent = msg;
+      document.getElementById('dialog-cancel-btn').classList.remove('hidden');
+      const btn = document.getElementById('dialog-confirm-btn');
+      btn.textContent = 'Confirm';
+      btn.className = danger ? 'btn bg-rose-600 hover:bg-rose-700 text-white' : 'btn primary';
+      btn.onclick = () => {
+        closeCustomDialog();
+        onConfirm();
+      };
+      document.getElementById('custom-dialog').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCustomDialog() {
+      document.getElementById('custom-dialog').classList.add('hidden');
+    }
+
+    function openConfirmModal(action) {
+      if (action === 'resetAll') {
+        showConfirm(
+          'အတည်ပြုပါ — ဒီ Dashboard ထဲမှာ သိမ်းထားတဲ့ Tasks, Objectives, Attendance, Assets, Incidents, Fuel, Supplies, Approvals နဲ့ Team Profiles အားလုံးကို ဒီ browser မှ အပြီးတိုင်ဖျက်မှာဖြစ်ပါတယ်။ ဆက်လုပ်မလား?',
+          () => {
+            localStorage.removeItem('adminDutyDashboard');
+            data = blank();
+            resetTask();
+            resetObjective();
+            document.querySelectorAll('#view-entry form').forEach(f => f.reset());
+            setval('asset-sub-type', 'Office');
+            switchAssetSubTab('Office');
+            setval('inc-sub-type', 'Office');
+            switchIncidentSubTab('Office');
+            resetFuelForm();
+            document.getElementById('member-form').reset();
+            setval('member-id', '');
+            populateTaskOwners();
+            populateObjectiveOptions();
+            resetAttendanceForm();
+            updateStorage();
+            closeKpiDetail();
+            document.getElementById('preset').value = 'ALL';
+            document.getElementById('from').value = '';
+            document.getElementById('to').value = '';
+            document.getElementById('period-label').textContent = 'All Reporting Dates';
+            render();
+            toast('All dashboard data permanently cleared');
+          },
+          'Reset All Dashboard Data',
+          true
+        );
+      }
+    }
+
+    /* Navigation & Date Range */
+    function switchTab(t) {
+      ['executive', 'objectives', 'entry', 'team'].forEach(x => document.getElementById('view-' + x).classList.toggle('hidden', x !== t));
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+      if (t === 'entry') showEntry('tasks');
+    }
+
+    function togglePresentationMode() {
+      document.body.classList.toggle('presentation-mode');
+    }
+
+    function showEntry(t) {
+      document.querySelectorAll('.entrypanel').forEach(e => e.classList.add('hidden'));
+      document.getElementById('entry-' + t).classList.remove('hidden');
+      document.querySelectorAll('.entrytab').forEach(b => {
+        b.classList.remove('primary');
+        b.classList.add('secondary');
+      });
+      let btn = [...document.querySelectorAll('.entrytab')].find(b => b.getAttribute('onclick').includes("'" + t + "'"));
+      if (btn) {
+        btn.classList.add('primary');
+        btn.classList.remove('secondary');
+      }
+    }
+
+    function applyPreset() {
+      let p = document.getElementById('preset').value, now = new Date(), f = '', t = today();
+      if (p === 'MONTH') {
+        f = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+      } else if (p === '30') {
+        let d = new Date();
+        d.setDate(d.getDate() - 29);
+        f = d.toISOString().slice(0, 10);
+      }
+      document.getElementById('from').value = f;
+      document.getElementById('to').value = p === 'ALL' ? '' : t;
+      document.getElementById('period-label').textContent = p === 'ALL' ? 'All Reporting Dates' : p === 'MONTH' ? 'This Month' : p === '30' ? 'Last 30 Days' : 'Custom Range';
+      render();
+    }
+
+    function customDates() {
+      document.getElementById('preset').value = 'CUSTOM';
+      const f = document.getElementById('from').value;
+      const t = document.getElementById('to').value;
+      document.getElementById('period-label').textContent = (f || t) ? `${f || 'Start'} → ${t || 'Present'}` : 'Custom Range';
+      render();
+    }
+
+    function inRange(d) {
+      let f = document.getElementById('from').value, t = document.getElementById('to').value;
+      return (!f || !d || d >= f) && (!t || !d || d <= t);
+    }
+
+    function filtered(k) {
+      return (data[k] || []).filter(x => inRange(x.date || x.due || x.start || x.target || x.maintenance));
+    }
+
+    function getReportingDaysCount() {
+      const f = document.getElementById('from').value;
+      const t = document.getElementById('to').value;
+      if (f && t && t >= f) {
+        const d1 = new Date(f + 'T00:00:00');
+        const d2 = new Date(t + 'T00:00:00');
+        return Math.max(1, Math.floor((d2 - d1) / 86400000) + 1);
+      }
+      const attDates = filtered('attendance').map(a => a.from || a.date).filter(Boolean).sort();
+      if (attDates.length >= 2) {
+        const d1 = new Date(attDates[0] + 'T00:00:00');
+        const d2 = new Date(attDates[attDates.length - 1] + 'T00:00:00');
+        return Math.max(1, Math.floor((d2 - d1) / 86400000) + 1);
+      }
+      return 30; // Default monthly baseline when All Dates has single/no range
+    }
+
+    /* Configurators */
+    function removeConfigOption(key, idx, listId, selectId) {
+      if (!Array.isArray(data[key])) return;
+      const removed = data[key][idx];
+      data[key].splice(idx, 1);
+      if (key === 'vehicleAssetNames') {
+        data.fuelCarTypes = [...data.vehicleAssetNames];
+      } else if (key === 'fuelCarTypes') {
+        data.vehicleAssetNames = [...data.fuelCarTypes];
+      }
+      persist();
+      if (key === 'officeAssetNames' || key === 'vehicleAssetNames' || key === 'fuelCarTypes') {
+        renderAssetNameConfigurator();
+        renderConfigOptions('fuelCarTypes', 'fuel-car-list', 'fuel-car');
+      } else if (listId && selectId) {
+        renderConfigOptions(key, listId, selectId, removed === document.getElementById(selectId)?.value ? '' : undefined);
+      }
+      toast('Option removed');
+    }
+
+    function renderTagList(key, listId, selectId) {
+      const list = document.getElementById(listId);
+      if (!list) return;
+      list.innerHTML = (data[key] || []).map((v, i) => `
+        <span class="tag bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1.5">
+          ${esc(v)}
+          <button type="button" onclick="removeConfigOption('${key}',${i},'${listId}','${selectId || ''}')" class="text-rose-600 hover:text-rose-800 font-bold leading-none" title="Remove">×</button>
+        </span>
+      `).join('');
+    }
+
+    function getAssetNameListKey(sub) {
+      return sub === 'Vehicle' ? 'vehicleAssetNames' : 'officeAssetNames';
+    }
+
+    function renderAssetNameConfigurator(selected = '') {
+      const sub = val('asset-sub-type') || 'Office';
+      const key = getAssetNameListKey(sub);
+      const names = data[key] || [];
+      document.getElementById('asset-config-title').textContent = sub === 'Vehicle' ? '⚙️ Vehicle / Car Number Configurator' : '⚙️ Office Asset Configurator';
+      document.getElementById('asset-name-label').textContent = sub === 'Vehicle' ? 'Car Number / Vehicle Name *' : 'Asset / Facility Name *';
+      renderTagList(key, 'asset-name-list', 'asset-name');
+
+      const selEl = document.getElementById('asset-name');
+      if (selEl) {
+        const old = selected || selEl.value;
+        selEl.innerHTML = '<option value="">Select...</option>' + names.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+        if (names.includes(old)) selEl.value = old;
+      }
+
+      const incOfficeTypeSel = document.getElementById('inc-type');
+      if (incOfficeTypeSel) {
+        const oldIncType = incOfficeTypeSel.value;
+        const offNames = data.officeAssetNames || [];
+        incOfficeTypeSel.innerHTML = '<option value="">Select Office Asset...</option>' + offNames.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+        if (offNames.includes(oldIncType)) incOfficeTypeSel.value = oldIncType;
+      }
+
+      const incVehTypeSel = document.getElementById('inc-veh-type');
+      if (incVehTypeSel) {
+        const oldVehType = incVehTypeSel.value;
+        const vehNames = data.vehicleAssetNames || [];
+        incVehTypeSel.innerHTML = '<option value="">Select Car Number / Vehicle...</option>' + vehNames.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+        if (vehNames.includes(oldVehType)) incVehTypeSel.value = oldVehType;
+      }
+    }
+
+    function addAssetNameOption() {
+      const sub = val('asset-sub-type') || 'Office';
+      const key = getAssetNameListKey(sub);
+      const input = document.getElementById('new-asset-name');
+      const name = input.value.trim();
+      if (!name) { showNotice('Please enter an asset or car number first.'); return; }
+      if (data[key].some(v => v.toLowerCase() === name.toLowerCase())) { showNotice('This name already exists.'); return; }
+      data[key].push(name);
+      if (sub === 'Vehicle') {
+        data.fuelCarTypes = [...new Set([...data.fuelCarTypes, name])];
+      }
+      input.value = '';
+      persist();
+      renderAssetNameConfigurator(name);
+      toast('Added to configurator');
+    }
+
+    function addFuelCarOption() {
+      const input = document.getElementById('new-fuel-car');
+      const name = input.value.trim();
+      if (!name) { showNotice('Please enter a Car Number first.'); return; }
+      if (data.fuelCarTypes.some(v => v.toLowerCase() === name.toLowerCase())) { showNotice('This Car Number already exists.'); return; }
+      data.fuelCarTypes.push(name);
+      data.vehicleAssetNames = [...new Set([...data.vehicleAssetNames, name])];
+      input.value = '';
+      persist();
+      renderConfigOptions('fuelCarTypes', 'fuel-car-list', 'fuel-car', name);
+      renderAssetNameConfigurator();
+      toast('Car Number added');
+    }
+
+    function switchAssetSubTab(sub) {
+      setval('asset-sub-type', sub);
+      document.getElementById('asset-form-heading').textContent = sub === 'Vehicle' ? 'Vehicle Asset / Car Number Register' : 'Office Asset / Facility Register';
+      document.getElementById('subtab-assets-office').className = 'btn ' + (sub === 'Office' ? 'primary' : 'secondary');
+      document.getElementById('subtab-assets-vehicle').className = 'btn ' + (sub === 'Vehicle' ? 'primary' : 'secondary');
+      renderAssetNameConfigurator();
+    }
+
+    function resetAssetForm() {
+      const sub = val('asset-sub-type') || 'Office';
+      document.getElementById('assets-form').reset();
+      setval('assets-id', '');
+      setval('asset-sub-type', sub);
+      setval('asset-qty', 1);
+      setval('asset-date', today());
+      switchAssetSubTab(sub);
+    }
+
+    function switchIncidentSubTab(sub) {
+      setval('inc-sub-type', sub);
+      document.getElementById('inc-form-heading').textContent = sub === 'Vehicle' ? 'Vehicle Incident / Damage Report' : 'Office Incident / Damage Report';
+      document.getElementById('subtab-inc-office').className = 'btn ' + (sub === 'Office' ? 'primary' : 'secondary');
+      document.getElementById('subtab-inc-vehicle').className = 'btn ' + (sub === 'Vehicle' ? 'primary' : 'secondary');
+      const isVeh = sub === 'Vehicle';
+      document.getElementById('inc-office-type-wrap').classList.toggle('hidden', isVeh);
+      document.getElementById('inc-vehicle-type-wrap').classList.toggle('hidden', !isVeh);
+      document.getElementById('inc-office-dept-wrap').classList.toggle('hidden', isVeh);
+      document.getElementById('inc-type').required = !isVeh;
+      document.getElementById('inc-veh-type').required = isVeh;
+      document.getElementById('inc-department').required = !isVeh;
+      renderAssetNameConfigurator();
+    }
+
+    function toggleIncidentActualCost() {
+      const status = val('inc-status');
+      const isResolved = status === 'Resolved';
+      const actInput = document.getElementById('inc-actual');
+      const actLabel = document.getElementById('inc-actual-label');
+      if (isResolved) {
+        actLabel.textContent = 'Actual Cost (Required for Resolved) *';
+        actInput.classList.add('border-emerald-400', 'bg-emerald-50/40');
+      } else {
+        actLabel.textContent = 'Actual Cost (When Resolved)';
+        actInput.classList.remove('border-emerald-400', 'bg-emerald-50/40');
+      }
+      updateIncidentDiffPreview();
+    }
+
+    function updateIncidentDiffPreview() {
+      const est = Number(document.getElementById('inc-estimate')?.value);
+      const actRaw = document.getElementById('inc-actual')?.value;
+      const el = document.getElementById('inc-diff-preview');
+      if (!el) return;
+      if (actRaw === '' || actRaw === null || !Number.isFinite(Number(actRaw))) {
+        el.textContent = 'Pending Actual Cost';
+        el.className = 'text-slate-500';
+        return;
+      }
+      const act = Number(actRaw);
+      const diff = (Number.isFinite(est) ? est : 0) - act;
+      const sign = diff > 0 ? '+' : '';
+      el.textContent = `${sign}${diff.toLocaleString()}`;
+      el.className = diff >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold';
+    }
+
+    function resetIncidentForm() {
+      const sub = val('inc-sub-type') || 'Office';
+      document.getElementById('incidents-form').reset();
+      setval('incidents-id', '');
+      setval('inc-sub-type', sub);
+      setval('inc-qty', 1);
+      setval('inc-estimate', 0);
+      if (document.getElementById('inc-date')) setval('inc-date', today());
+      switchIncidentSubTab(sub);
+    }
+
+    function resetFuelForm() {
+      document.getElementById('fuel-form').reset();
+      setval('fuel-id', '');
+      setval('fuel-times', 1);
+      setval('fuel-liters', 0);
+      setval('fuel-money', 0);
+      setval('fuel-date', today());
+      document.getElementById('fuel-form-heading').textContent = 'Vehicle Fuel Entry';
+    }
+
+    /* Tasks & Objectives */
+    function updateTaskProgressControls() {
+      const status = val('task-status'), input = document.getElementById('task-progress'), help = document.getElementById('progress-help');
+      const wrap = document.getElementById('overdue-days-wrap');
+      if (status === 'Completed') { input.value = 100; input.disabled = true; help.textContent = 'Completed tasks are automatically set to 100%.'; }
+      else if (status === 'Pending') { input.value = 0; input.disabled = true; help.textContent = 'Pending tasks are automatically set to 0%.'; }
+      else if (status === 'Overdue') { input.value = 100; input.disabled = true; help.textContent = 'Overdue tasks are automatically set to 100%.'; }
+      else { input.disabled = false; input.min = 1; input.max = 99; if (+input.value < 1 || +input.value > 99) input.value = 50; help.textContent = 'In Progress: enter 1% to 99%.'; }
+      document.getElementById('progress-label').textContent = input.value + '%';
+      wrap.classList.toggle('hidden', status !== 'Overdue');
+      updateOverdueDays();
+    }
+
+    function updateOverdueDays() {
+      const due = document.getElementById('task-due').value, status = val('task-status');
+      const el = document.getElementById('task-overdue-days');
+      if (!el) return;
+      if (status === 'Overdue' && due && (el.value === '' || el.dataset.suggested !== 'yes')) {
+        const a = new Date(due + 'T00:00:00'), b = new Date(today() + 'T00:00:00');
+        el.value = Math.max(0, Math.floor((b - a) / 86400000));
+        el.dataset.suggested = 'yes';
+      }
+      if (status !== 'Overdue') { el.value = 0; el.dataset.suggested = 'no'; }
+    }
+
+    function updateTaskType() {
+      const type = val('task-type'), routine = type === 'Routine Task';
+      document.getElementById('routine-task-wrap').classList.toggle('hidden', !routine);
+      document.getElementById('objective-task-wrap').classList.toggle('hidden', routine);
+      document.getElementById('task-title').required = routine;
+      document.getElementById('task-objective').required = !routine;
+      if (!routine) populateObjectiveOptions(val('task-id'));
+    }
+
+    function populateTaskOwners(selected = '') {
+      const el = document.getElementById('task-owner'), names = data.members.map(m => m.name).filter(Boolean);
+      el.innerHTML = '<option value="">Select a team member</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      if (selected && names.includes(selected)) el.value = selected;
+    }
+
+    function populateObjectiveOptions(editingTaskId = '') {
+      const el = document.getElementById('task-objective'), current = editingTaskId ? data.tasks.find(t => t.id === editingTaskId) : null;
+      const linked = new Set(data.tasks.filter(t => t.type === 'Objective Task' && t.objective && t.id !== editingTaskId).map(t => t.objective));
+      const available = data.objectives.filter(o => !linked.has(o.id) || (current && current.objective === o.id));
+      el.innerHTML = '<option value="">Select an available objective</option>' + available.map(o => `<option value="${o.id}">${esc(o.code)} — ${esc(o.title)}</option>`).join('');
+      if (current?.objective) el.value = current.objective;
+    }
+
+    function saveTask(e) {
+      e.preventDefault();
+      const id = val('task-id'), type = val('task-type'), owner = val('task-owner');
+      if (!data.members.some(m => m.name === owner)) { showNotice('Please add and select an assigned member in Team Profiles & Workload first.'); return; }
+      let title = '', objective = '';
+      if (type === 'Objective Task') {
+        objective = val('task-objective');
+        const obj = data.objectives.find(o => o.id === objective);
+        if (!obj) { showNotice('Please select an available Objective & Goal.'); return; }
+        const duplicate = data.tasks.some(t => t.type === 'Objective Task' && t.objective === objective && t.id !== id);
+        if (duplicate) { showNotice('This objective is already assigned to another Objective Task.'); return; }
+        title = obj.title;
+      } else {
+        title = val('task-title');
+        if (!title) { showNotice('Please enter a Task / Deliverable.'); return; }
+      }
+      let status = val('task-status'), p = +val('task-progress');
+      if (status === 'Completed' || status === 'Overdue') p = 100;
+      else if (status === 'Pending') p = 0;
+      else p = Math.min(99, Math.max(1, p || 1));
+
+      const dueDate = val('task-due');
+      const calculatedDays = status === 'Overdue' && dueDate ? Math.max(0, Math.floor((new Date(today() + 'T00:00:00') - new Date(dueDate + 'T00:00:00')) / 86400000)) : 0;
+      const enteredDays = status === 'Overdue' ? Number(document.getElementById('task-overdue-days').value) : 0;
+      const overdueDays = status === 'Overdue' ? (Number.isFinite(enteredDays) && enteredDays >= 0 ? enteredDays : calculatedDays) : 0;
+
+      let x = { id: id || uid(), code: val('task-code'), type, title, objective: objective || null, owner, date: val('task-date'), due: val('task-due'), status, priority: val('task-priority'), progress: p, overdueDays, notes: val('task-notes') };
+      upsert('tasks', x);
+      resetTask();
+      toast('Task saved successfully');
+    }
+
+    function resetTask() {
+      document.getElementById('task-form').reset();
+      setval('task-id', '');
+      setval('task-progress', 50);
+      document.getElementById('progress-label').textContent = '50%';
+      setval('task-overdue-days', 0);
+      updateTaskProgressControls();
+      document.getElementById('task-heading').textContent = 'Add New Task / Activity';
+      populateTaskOwners();
+      populateObjectiveOptions();
+      updateTaskType();
+    }
+
+    function saveObjective(e) {
+      e.preventDefault();
+      let id = val('obj-id'), code = val('obj-code');
+      if (data.objectives.some(o => o.code.toLowerCase() === code.toLowerCase() && o.id !== id)) {
+        showNotice('Objective ID already exists. Please use a unique ID.');
+        return;
+      }
+      let x = { id: id || uid(), code, title: val('obj-title'), start: val('obj-start'), target: val('obj-end'), priority: val('obj-priority') };
+      upsert('objectives', x);
+      resetObjective();
+      populateObjectiveOptions();
+      toast('Objective saved and synced');
+    }
+
+    function resetObjective() {
+      document.getElementById('obj-form').reset();
+      setval('obj-id', '');
+      setval('obj-start', today());
+      setval('obj-end', today());
+    }
+
+    /* Unified Record Saver */
+    function saveRecord(e, k) {
+      e.preventDefault();
+      if (k === 'attendance') {
+        const id = val('attendance-id'), recordType = val('att-record-type'), from = val('att-from'), to = val('att-to'), duration = Number(val('att-duration'));
+        if (to < from) { showNotice('To Date must be on or after From Date.'); return; }
+        if (!Number.isFinite(duration) || duration <= 0) { showNotice('Please enter a valid duration.'); return; }
+        const x = { id: id || uid(), name: val('att-name'), recordType, category: recordType === 'Leave' ? val('att-category') : '', from, to, date: from, duration, status: recordType, notes: val('att-notes') };
+        upsert('attendance', x);
+        resetAttendanceForm();
+        toast('Attendance record saved');
+        return;
+      }
+      if (k === 'assets') {
+        const id = val('assets-id'), subType = val('asset-sub-type') || 'Office', name = val('asset-name'), qty = Number(val('asset-qty')), date = val('asset-date') || today(), notes = val('asset-notes');
+        if (!name) { showNotice('Please select an asset or car number.'); return; }
+        if (!Number.isFinite(qty) || qty === 0) { showNotice('Please enter a non-zero quantity.'); return; }
+        upsert('assets', { id: id || uid(), subType, name, qty, date, notes });
+        resetAssetForm();
+        toast('Asset record saved');
+        return;
+      }
+      if (k === 'incidents') {
+        const id = val('incidents-id'), subType = val('inc-sub-type') || 'Office';
+        const qty = Math.max(1, Number(val('inc-qty')) || 1);
+        const isVeh = subType === 'Vehicle';
+        const type = isVeh ? val('inc-veh-type') : val('inc-type');
+        const department = isVeh ? 'Vehicle Operations' : val('inc-department');
+        if (!isVeh && !type) { showNotice('Please select an Office Asset.'); return; }
+        if (isVeh && !type) { showNotice('Please select a Car Number / Vehicle.'); return; }
+        if (!isVeh && !department) { showNotice('Please select a Department.'); return; }
+
+        const existing = id ? data.incidents.find(r => r.id === id) : null;
+        const estimateCost = Math.max(0, Number(val('inc-estimate')) || 0);
+        const isClosed = existing ? Boolean(existing.isClosed) : false;
+        const actualCost = existing && existing.actualCost !== null && existing.actualCost !== undefined ? Number(existing.actualCost) : null;
+        const status = isClosed ? 'Closed' : 'Issue';
+
+        const x = {
+          id: id || uid(),
+          subType,
+          title: val('inc-title'),
+          date: val('inc-date') || today(),
+          severity: val('inc-severity'),
+          type,
+          department,
+          qty,
+          owner: val('inc-owner'),
+          status,
+          isClosed,
+          estimateCost,
+          actualCost,
+          money: String(estimateCost),
+          notes: val('inc-notes')
+        };
+        upsert('incidents', x);
+        resetIncidentForm();
+        toast('Incident & cost record saved');
+        return;
+      }
+      if (k === 'fuel') {
+        const id = val('fuel-id'), car = val('fuel-car'), owner = val('fuel-owner'), date = val('fuel-date') || today(), times = Math.max(1, Number(val('fuel-times')) || 1), liters = Math.max(0, Number(val('fuel-liters')) || 0), money = Math.max(0, Number(val('fuel-money')) || 0), notes = val('fuel-notes');
+        if (!car) { showNotice('Please select a Car Number.'); return; }
+        upsert('fuel', { id: id || uid(), car, owner, date, times, liters, money, notes });
+        resetFuelForm();
+        toast('Fuel record saved');
+        return;
+      }
+      let map = {
+        supplies: { name: 'sup-name', category: 'sup-category', qty: 'sup-qty', department: 'sup-department', owner: 'sup-owner', date: 'sup-date', status: 'sup-status', notes: 'sup-notes' },
+        approvals: { title: 'ap-title', category: 'ap-category', owner: 'ap-owner', date: 'ap-date', status: 'ap-status', notes: 'ap-notes' }
+      };
+      let id = val(k + '-id'), x = { id: id || uid() };
+      Object.entries(map[k]).forEach(([a, b]) => x[a] = val(b));
+      upsert(k, x);
+      e.target.reset();
+      setval(k + '-id', '');
+      toast('Record saved successfully');
+    }
+
+    function upsert(k, x) {
+      let i = data[k].findIndex(a => a.id === x.id);
+      if (i < 0) data[k].unshift(x);
+      else data[k][i] = x;
+      persist();
+    }
+
+    function uid() { return 'r' + Date.now() + Math.random().toString(16).slice(2, 6); }
+    function val(id) { return document.getElementById(id).value.trim(); }
+    function setval(id, v) { document.getElementById(id).value = v; }
+
+    function editTask(id) {
+      let x = data.tasks.find(a => a.id === id);
+      if (!x) return;
+      setval('task-id', x.id);
+      setval('task-code', x.code);
+      setval('task-type', x.type || 'Routine Task');
+      setval('task-title', x.title);
+      setval('task-date', x.date);
+      setval('task-due', x.due);
+      setval('task-status', x.status);
+      setval('task-priority', x.priority);
+      setval('task-progress', x.progress);
+      setval('task-overdue-days', x.overdueDays ?? 0);
+      setval('task-notes', x.notes || '');
+      populateTaskOwners(x.owner);
+      populateObjectiveOptions(x.id);
+      if (x.objective) setval('task-objective', x.objective);
+      document.getElementById('progress-label').textContent = x.progress + '%';
+      document.getElementById('task-heading').textContent = 'Edit Task / Activity';
+      updateTaskType();
+      updateTaskProgressControls();
+      showEntry('tasks');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function editRecord(k, id) {
+      let x = data[k].find(a => a.id === id);
+      if (!x) return;
+      renderAllConfigurators();
+      if (k === 'assets') {
+        const sub = x.subType || 'Office';
+        setval('assets-id', x.id);
+        setval('asset-sub-type', sub);
+        switchAssetSubTab(sub);
+        if (x.name && !data[getAssetNameListKey(sub)].includes(x.name)) {
+          data[getAssetNameListKey(sub)].push(x.name);
+          renderAssetNameConfigurator(x.name);
+        }
+        setval('asset-name', x.name || '');
+        setval('asset-qty', x.qty ?? 1);
+        setval('asset-date', x.date || today());
+        setval('asset-notes', x.notes || '');
+        showEntry('assets');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (k === 'incidents') {
+        const sub = x.subType || 'Office';
+        setval('incidents-id', x.id);
+        setval('inc-sub-type', sub);
+        switchIncidentSubTab(sub);
+        setval('inc-title', x.title || '');
+        setval('inc-date', x.date || today());
+        setval('inc-severity', x.severity || 'Medium');
+        if (sub === 'Vehicle') {
+          if (x.type && !data.vehicleAssetNames.includes(x.type)) {
+            data.vehicleAssetNames.push(x.type);
+            renderAssetNameConfigurator();
+          }
+          setval('inc-veh-type', x.type || '');
+        } else {
+          if (x.type && !data.officeAssetNames.includes(x.type)) {
+            data.officeAssetNames.push(x.type);
+            renderAssetNameConfigurator();
+          }
+          setval('inc-type', x.type || '');
+          if (x.department && !data.incidentDepartments.includes(x.department)) {
+            data.incidentDepartments.push(x.department);
+            renderConfigOptions('incidentDepartments', 'incident-department-list', 'inc-department', x.department);
+          }
+          setval('inc-department', x.department || '');
+        }
+        setval('inc-qty', x.qty ?? 1);
+        setval('inc-owner', x.owner || '');
+        setval('inc-estimate', x.estimateCost ?? 0);
+        setval('inc-notes', x.notes || '');
+        showEntry('incidents');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (k === 'fuel') {
+        if (x.car && !data.fuelCarTypes.includes(x.car)) {
+          data.fuelCarTypes.push(x.car);
+          renderConfigOptions('fuelCarTypes', 'fuel-car-list', 'fuel-car', x.car);
+        }
+        setval('fuel-id', x.id);
+        setval('fuel-car', x.car || '');
+        setval('fuel-owner', x.owner || '');
+        setval('fuel-date', x.date || today());
+        setval('fuel-times', x.times ?? 1);
+        setval('fuel-liters', x.liters ?? 0);
+        setval('fuel-money', x.money ?? 0);
+        setval('fuel-notes', x.notes || '');
+        document.getElementById('fuel-form-heading').textContent = 'Edit Vehicle Fuel Entry';
+        showEntry('fuel');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      let maps = {
+        attendance: { 'att-name': 'name', 'att-record-type': 'recordType', 'att-from': 'from', 'att-to': 'to', 'att-duration': 'duration', 'att-notes': 'notes' },
+        supplies: { 'sup-name': 'name', 'sup-category': 'category', 'sup-qty': 'qty', 'sup-department': 'department', 'sup-owner': 'owner', 'sup-date': 'date', 'sup-status': 'status', 'sup-notes': 'notes' },
+        approvals: { 'ap-title': 'title', 'ap-category': 'category', 'ap-owner': 'owner', 'ap-date': 'date', 'ap-status': 'status', 'ap-notes': 'notes' }
+      };
+      Object.entries(maps[k]).forEach(([a, b]) => { if (document.getElementById(a)) setval(a, x[b] ?? ''); });
+      setval(k + '-id', x.id);
+      if (k === 'attendance') {
+        populateAttendanceStaff(x.name);
+        renderLeaveCategories();
+        setval('att-category', x.category || data.leaveCategories[0]);
+        toggleAttendanceCategory();
+      }
+      showEntry(k);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function del(k, id) {
+      if (k === 'objectives' && data.tasks.some(t => t.objective === id)) {
+        showNotice('This objective is linked to an Objective Task. Delete or change that task first.');
+        return;
+      }
+      if (k === 'members' && data.tasks.some(t => t.owner === data.members.find(m => m.id === id)?.name)) {
+        showNotice('This member has assigned tasks. Reassign or delete those tasks first.');
+        return;
+      }
+      showConfirm('Are you sure you want to delete this record?', () => {
+        data[k] = data[k].filter(x => x.id !== id);
+        persist();
+        if (k === 'members') populateTaskOwners();
+        if (k === 'objectives') populateObjectiveOptions();
+        toast('Record deleted');
+      }, 'Delete Record', true);
+    }
+
+    function actions(k, id) {
+      return `<button class="text-indigo-600 font-semibold mr-2 hover:underline" onclick="editRecord('${k}','${id}')">Edit</button><button class="text-rose-600 hover:underline" onclick="del('${k}','${id}')">Delete</button>`;
+    }
+
+    function renderTasks() {
+      let q = (document.getElementById('task-search')?.value || '').toLowerCase();
+      let a = filtered('tasks').filter(x => [x.code, x.title, x.owner, x.type].join(' ').toLowerCase().includes(q));
+      document.getElementById('task-count').textContent = a.length;
+      document.getElementById('task-table').innerHTML = a.map(x => `
+        <tr class="border-t">
+          <td class="p-3"><b>${esc(x.code)} · ${esc(x.title)}</b><div class="muted">${esc(x.type || "Routine Task")} · ${esc(x.priority)}</div></td>
+          <td class="p-3">${esc(x.owner)}</td>
+          <td class="p-3">${esc(x.due)}</td>
+          <td class="p-3">${x.progress}%${x.status === 'Overdue' ? `<div class="muted">${x.overdueDays ?? 0} days overdue</div>` : ''}</td>
+          <td class="p-3">${statusTag(x.status)}</td>
+          <td class="p-3 whitespace-nowrap"><button class="text-indigo-600 font-semibold mr-2" onclick="editTask('${x.id}')">Edit</button><button class="text-rose-600" onclick="del('tasks','${x.id}')">Delete</button></td>
+        </tr>
+      `).join('') || empty(6);
+    }
+
+    function statusTag(s) {
+      let c = (s === 'Completed' || s === 'Approved' || s === 'Resolved' || s === 'Delivered' || s === 'Closed')
+        ? 'bg-emerald-50 text-emerald-700'
+        : (s === 'Overdue' || s === 'Critical' || s === 'Absent' || s === 'Damaged' || s === 'Rejected' || s === 'Issue')
+          ? 'bg-rose-50 text-rose-700'
+          : 'bg-amber-50 text-amber-700';
+      return `<span class="tag ${c}">${esc(s || '—')}</span>`;
+    }
+
+    function empty(n) {
+      return `<tr><td colspan="${n}" class="p-6 text-center text-slate-400">No records found for this date range.</td></tr>`;
+    }
+
+    function renderRecord(k, cols) {
+      let a = filtered(k);
+      let span = { attendance: 6, fuel: 8, supplies: 7, approvals: 5 }[k] || 5;
+      document.getElementById(k + '-table').innerHTML = a.map(x => `<tr class="border-t">${cols(x)}<td class="p-3 whitespace-nowrap">${actions(k, x.id)}</td></tr>`).join('') || empty(span);
+    }
+
+    function isIncidentRowClosed(x) {
+      return Boolean(x && (x.isClosed || x.status === 'Closed' || x.status === 'Resolved'));
+    }
+
+    function isActiveIncidentStatus(xOrStatus) {
+      if (typeof xOrStatus === 'object' && xOrStatus !== null) {
+        return !isIncidentRowClosed(xOrStatus);
+      }
+      return xOrStatus !== 'Closed' && xOrStatus !== 'Resolved';
+    }
+
+    function toggleIncidentClosed(id, checked) {
+      const idx = data.incidents.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.incidents[idx].isClosed = Boolean(checked);
+      data.incidents[idx].status = checked ? 'Closed' : 'Issue';
+      if (!checked) {
+        data.incidents[idx].actualCost = null;
+      }
+      localStorage.setItem('adminDutyDashboard', JSON.stringify(data));
+      updateStorage();
+      renderSplitAssetsAndIncidents();
+      renderExecutive();
+      if (checked) {
+        const inp = document.getElementById('inc-actual-input-' + id);
+        if (inp) inp.focus();
+      }
+      toast(checked ? 'Closed enabled — enter Actual Cost' : 'Reopened as Issue');
+    }
+
+    function updateIncidentActualInTable(id, rawVal) {
+      const idx = data.incidents.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      if (!isIncidentRowClosed(data.incidents[idx])) return;
+      const trimmed = String(rawVal ?? '').trim();
+      const parsed = trimmed === '' ? null : Math.max(0, Number(trimmed));
+      data.incidents[idx].actualCost = (parsed !== null && Number.isFinite(parsed)) ? parsed : null;
+      localStorage.setItem('adminDutyDashboard', JSON.stringify(data));
+      updateStorage();
+      // Update Diff cell in-place so typing isn't interrupted
+      const diffCell = document.getElementById('inc-diff-cell-' + id);
+      if (diffCell) {
+        diffCell.innerHTML = formatCostDiff(data.incidents[idx].estimateCost, data.incidents[idx].actualCost);
+      }
+      renderExecutive();
+    }
+
+    function formatCostDiff(est, act) {
+      if (act === null || act === undefined || !Number.isFinite(Number(act))) return '<span class="text-slate-400">—</span>';
+      const diff = (Number(est) || 0) - Number(act);
+      const sign = diff > 0 ? '+' : '';
+      const cls = diff >= 0 ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
+      return `<span class="${cls}">${sign}${diff.toLocaleString()}</span>`;
+    }
+
+    function renderSplitAssetsAndIncidents() {
+      const offAssets = filtered('assets').filter(x => (x.subType || 'Office') === 'Office');
+      const vehAssets = filtered('assets').filter(x => (x.subType || 'Office') === 'Vehicle');
+      const offQty = offAssets.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+      const vehQty = vehAssets.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+      setText('office-asset-count', offAssets.length);
+      setText('office-asset-total-qty', offQty);
+      setText('vehicle-asset-count', vehAssets.length);
+      setText('vehicle-asset-total-qty', vehQty);
+
+      const assetRow = x => `<tr class="border-t"><td class="p-3">${esc(x.date || '')}</td><td class="p-3 font-semibold">${esc(x.name)}</td><td class="p-3">${esc(x.qty ?? 0)}</td><td class="p-3">${esc(x.notes || '—')}</td><td class="p-3 whitespace-nowrap">${actions('assets', x.id)}</td></tr>`;
+      document.getElementById('assets-office-table').innerHTML = offAssets.map(assetRow).join('') || empty(5);
+      document.getElementById('assets-vehicle-table').innerHTML = vehAssets.map(assetRow).join('') || empty(5);
+
+      const offInc = filtered('incidents').filter(x => (x.subType || 'Office') === 'Office');
+      const vehInc = filtered('incidents').filter(x => (x.subType || 'Office') === 'Vehicle');
+      const offActiveQty = offInc.filter(x => isActiveIncidentStatus(x)).reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+      const vehActiveQty = vehInc.filter(x => isActiveIncidentStatus(x)).reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+
+      setText('office-inc-count', offInc.length);
+      setText('office-inc-active-qty', offActiveQty);
+      setText('vehicle-inc-count', vehInc.length);
+      setText('vehicle-inc-active-qty', vehActiveQty);
+
+      const renderIncCells = (x, assetColHtml) => {
+        const closed = isIncidentRowClosed(x);
+        const dispStatus = closed ? 'Closed' : 'Issue';
+        const actVal = (closed && x.actualCost !== null && x.actualCost !== undefined) ? x.actualCost : '';
+        return `
+          <tr class="border-t">
+            <td class="p-2.5"><b>${esc(x.date)}</b><div class="font-medium text-slate-800">${esc(x.title)}</div></td>
+            ${assetColHtml}
+            <td class="p-2.5 font-bold">${esc(x.qty ?? 1)}</td>
+            <td class="p-2.5">${statusTag(dispStatus)}</td>
+            <td class="p-2.5 font-semibold text-amber-800">${Number(x.estimateCost || 0).toLocaleString()}</td>
+            <td class="p-2.5 text-center">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded-md border ${closed ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'}">
+                <input type="checkbox" class="rounded accent-emerald-600 cursor-pointer" ${closed ? 'checked' : ''} onchange="toggleIncidentClosed('${x.id}', this.checked)" />
+                <span class="text-[11px] font-semibold">Closed</span>
+              </label>
+            </td>
+            <td class="p-2.5">
+              <input id="inc-actual-input-${x.id}" type="number" min="0" step="any"
+                class="w-28 border rounded-lg px-2 py-1 text-xs font-semibold ${closed ? 'border-emerald-400 bg-white text-slate-900 focus:outline-2 focus:outline-emerald-400' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'}"
+                ${closed ? '' : 'disabled'}
+                value="${esc(actVal)}"
+                placeholder="${closed ? 'Enter amount' : 'Check Closed'}"
+                oninput="updateIncidentActualInTable('${x.id}', this.value)" />
+            </td>
+            <td class="p-2.5" id="inc-diff-cell-${x.id}">${closed ? formatCostDiff(x.estimateCost, x.actualCost) : '<span class="text-slate-400">—</span>'}</td>
+            <td class="p-2.5 whitespace-nowrap">${actions('incidents', x.id)}</td>
+          </tr>
+        `;
+      };
+
+      const offIncRow = x => renderIncCells(x, `<td class="p-2.5">${esc(x.type)}<div class="muted">${esc(x.department || '')}</div></td>`);
+      const vehIncRow = x => renderIncCells(x, `<td class="p-2.5 font-semibold">${esc(x.type)}</td>`);
+
+      document.getElementById('incidents-office-table').innerHTML = offInc.map(offIncRow).join('') || empty(9);
+      document.getElementById('incidents-vehicle-table').innerHTML = vehInc.map(vehIncRow).join('') || empty(9);
+      setText('fuel-count', filtered('fuel').length);
+    }
+
+    function renderObjectives() {
+      let a = filtered('objectives');
+      document.getElementById('obj-total').textContent = a.length;
+      document.getElementById('obj-done').textContent = a.filter(o => data.tasks.some(t => t.objective === o.id && t.status === 'Completed')).length;
+      document.getElementById('obj-active').textContent = a.filter(o => data.tasks.some(t => t.objective === o.id && t.status === 'In Progress')).length;
+      document.getElementById('obj-table').innerHTML = a.map(o => {
+        let t = data.tasks.find(t => t.objective === o.id);
+        return `
+          <tr class="border-t">
+            <td class="p-3"><b>${esc(o.code)}</b><div>${esc(o.title)}</div><div class="muted">${o.start} → ${o.target}</div></td>
+            <td class="p-3">${t ? esc(t.code) + ' · ' + esc(t.title) : 'Available — not assigned'}</td>
+            <td class="p-3">${t ? t.progress + '%' : '—'}</td>
+            <td class="p-3">${statusTag(t?.status || 'Available')}</td>
+            <td class="p-3"><button class="text-indigo-600 mr-2" onclick="editObjective('${o.id}')">Edit</button><button class="text-rose-600" onclick="del('objectives','${o.id}')">Delete</button></td>
+          </tr>
+        `;
+      }).join('') || empty(5);
+      populateObjectiveOptions(val('task-id'));
+    }
+
+    function editObjective(id) {
+      let x = data.objectives.find(o => o.id === id);
+      if (!x) return;
+      setval('obj-id', x.id);
+      setval('obj-code', x.code);
+      setval('obj-title', x.title);
+      setval('obj-start', x.start);
+      setval('obj-end', x.target);
+      setval('obj-priority', x.priority);
+      switchTab('objectives');
+    }
+
+    function addMember() {
+      document.getElementById('member-form').reset();
+      setval('member-id', '');
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      let id = val('member-id'), x = { id: id || uid(), name: val('member-name'), role: val('member-role'), resp: val('member-resp') };
+      upsert('members', x);
+      addMember();
+      populateTaskOwners();
+      toast('Team member saved');
+    }
+
+    function editMember(id) {
+      let x = data.members.find(m => m.id === id);
+      if (!x) return;
+      setval('member-id', x.id);
+      setval('member-name', x.name);
+      setval('member-role', x.role);
+      setval('member-resp', x.resp);
+    }
+
+    function renderLeaveCategories() {
+      renderTagList('leaveCategories', 'leave-category-list', 'att-category');
+      const sel = document.getElementById('att-category');
+      if (sel) {
+        const old = sel.value;
+        sel.innerHTML = (data.leaveCategories || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (data.leaveCategories.includes(old)) sel.value = old;
+      }
+    }
+
+    function addLeaveCategory() {
+      const input = document.getElementById('new-leave-category'), name = input.value.trim();
+      if (!name) { showNotice('Enter a category name first.'); return; }
+      if (data.leaveCategories.some(c => c.toLowerCase() === name.toLowerCase())) { showNotice('This category already exists.'); return; }
+      data.leaveCategories.push(name);
+      input.value = '';
+      persist();
+      renderLeaveCategories();
+      toast('Leave category added');
+    }
+
+    function addConfigOption(key, inputId, listId, selectId) {
+      const input = document.getElementById(inputId), name = input.value.trim();
+      if (!name) { showNotice('Please enter a name first.'); return; }
+      if (data[key].some(v => v.toLowerCase() === name.toLowerCase())) { showNotice('This option already exists.'); return; }
+      data[key].push(name);
+      input.value = '';
+      persist();
+      renderConfigOptions(key, listId, selectId, name);
+      toast('Option added');
+    }
+
+    function renderConfigOptions(key, listId, selectId, selected = '') {
+      renderTagList(key, listId, selectId);
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const old = selected !== undefined ? selected : sel.value;
+      sel.innerHTML = '<option value="">Select...</option>' + (data[key] || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      if (old && data[key].includes(old)) sel.value = old;
+    }
+
+    function renderAllConfigurators() {
+      renderAssetNameConfigurator();
+      renderConfigOptions('fuelCarTypes', 'fuel-car-list', 'fuel-car');
+      renderConfigOptions('approvalOwners', 'approval-owner-list', 'ap-owner');
+      renderConfigOptions('supplyCategories', 'supply-category-list', 'sup-category');
+      renderConfigOptions('incidentDepartments', 'incident-department-list', 'inc-department');
+      renderConfigOptions('supplyDepartments', 'supply-department-list', 'sup-department');
+    }
+
+    function toggleAttendanceCategory() {
+      const rt = val('att-record-type');
+      document.getElementById('att-category-wrap').classList.toggle('hidden', rt !== 'Leave');
+    }
+
+    function populateAttendanceStaff(selected = '') {
+      const el = document.getElementById('att-name');
+      if (!el) return;
+      el.innerHTML = '<option value="">Select Staff Member</option>' + data.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+      if (selected) el.value = selected;
+    }
+
+    function resetAttendanceForm() {
+      const f = document.getElementById('attendance-form');
+      f.reset();
+      setval('attendance-id', '');
+      populateAttendanceStaff();
+      renderLeaveCategories();
+      toggleAttendanceCategory();
+    }
+
+    function render() {
+      renderTasks();
+      renderObjectives();
+      populateAttendanceStaff(document.getElementById('att-name')?.value || '');
+      renderLeaveCategories();
+      toggleAttendanceCategory();
+      renderAllConfigurators();
+
+      renderRecord('attendance', x => {
+        const rt = x.recordType || x.status || '';
+        const unit = rt === 'Late' ? 'time(s)' : 'day(s)';
+        return `
+          <td class="p-3 font-semibold">${esc(x.name)}</td>
+          <td class="p-3">${statusTag(rt)}${rt === 'Leave' && x.category ? ' <span class="text-slate-700 font-medium">· ' + esc(x.category) + '</span>' : ''}</td>
+          <td class="p-3">${esc(x.from || x.date)}${x.to && x.to !== x.from ? ' → ' + esc(x.to) : ''}</td>
+          <td class="p-3 font-semibold">${esc(x.duration ?? '—')} <span class="muted">${unit}</span></td>
+          <td class="p-3 text-slate-600">${esc(x.notes || '—')}</td>
+        `;
+      });
+
+      renderSplitAssetsAndIncidents();
+
+      renderRecord('fuel', x => `
+        <td class="p-3">${esc(x.date || '')}</td>
+        <td class="p-3 font-semibold">${esc(x.car || '')}</td>
+        <td class="p-3">${esc(x.owner || '')}</td>
+        <td class="p-3"><b>${esc(x.times ?? 1)}</b> times</td>
+        <td class="p-3"><b>${esc(x.liters ?? 0)}</b> L</td>
+        <td class="p-3"><b>${esc(Number(x.money ?? 0).toLocaleString())}</b></td>
+        <td class="p-3">${esc(x.notes || '—')}</td>
+      `);
+
+      renderRecord('supplies', x => `
+        <td class="p-3 font-semibold">${esc(x.name)}</td>
+        <td class="p-3">${esc(x.category)} · ${esc(x.qty)}</td>
+        <td class="p-3">${esc(x.department || '')}</td>
+        <td class="p-3">${esc(x.owner)}</td>
+        <td class="p-3">${esc(x.date)}</td>
+        <td class="p-3">${statusTag(x.status)}</td>
+      `);
+
+      renderRecord('approvals', x => `
+        <td class="p-3"><b>${esc(x.title)}</b><div class="muted">${esc(x.category)}</div></td>
+        <td class="p-3">${esc(x.owner)}</td>
+        <td class="p-3">${esc(x.date)}</td>
+        <td class="p-3">${statusTag(x.status)}</td>
+      `);
+
+      renderTeam();
+      renderExecutive();
+    }
+
+    function renderTeam() {
+      let html = data.members.map(m => {
+        let ts = data.tasks.filter(t => t.owner === m.name);
+        let done = ts.filter(t => t.status === 'Completed').length;
+        let att = data.attendance.filter(a => a.name === m.name).length;
+        return `
+          <div class="panel">
+            <div class="flex justify-between">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">${esc(m.name.slice(0, 1).toUpperCase())}</div>
+              <div>
+                <button class="text-indigo-600 text-xs mr-2" onclick="editMember('${m.id}')">Edit</button>
+                <button class="text-rose-600 text-xs" onclick="del('members','${m.id}')">Delete</button>
+              </div>
+            </div>
+            <h3 class="font-bold mt-3">${esc(m.name)}</h3>
+            <p class="muted">${esc(m.role)}</p>
+            <p class="text-xs mt-3">${esc(m.resp)}</p>
+            <div class="grid grid-cols-2 gap-2 mt-4">
+              <div class="bg-slate-50 p-2 rounded-lg"><b>${ts.length}</b><p class="muted">Assigned Tasks</p></div>
+              <div class="bg-emerald-50 p-2 rounded-lg"><b>${done}</b><p class="muted">Completed</p></div>
+            </div>
+            <p class="muted mt-2">Attendance exception logs: ${att}</p>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('team-grid').innerHTML = html || '<div class="panel text-sm text-slate-400">No team members added yet. Add staff profiles to track ownership and calculate department attendance percentages.</div>';
+
+    }
+
+    function formatPct(n) {
+      const rounded = Math.round(n * 10) / 10;
+      return rounded + '%';
+    }
+
+    /* =========================================================================
+       EXECUTIVE SUMMARY RENDERER (4 SECTIONS)
+       ========================================================================= */
+    function renderExecutive() {
+      const t = filtered('tasks');
+      const att = filtered('attendance');
+      const inc = filtered('incidents');
+      const assets = filtered('assets');
+      const ap = filtered('approvals');
+      const fuel = filtered('fuel');
+      const supplies = filtered('supplies');
+
+      /* ---------------- SECTION 1: Tasks, Approvals & Supplies ---------------- */
+      const routineTasks = t.filter(x => (x.type || 'Routine Task') === 'Routine Task');
+      const routineDone = routineTasks.filter(x => x.status === 'Completed').length;
+      const routineActive = routineTasks.filter(x => x.status === 'In Progress').length;
+      const routinePending = routineTasks.filter(x => x.status === 'Pending' || x.status === 'Overdue' || (x.due < today() && x.status !== 'Completed')).length;
+      const routinePct = routineTasks.length ? Math.round((routineDone / routineTasks.length) * 100) : 0;
+
+      setText('k-routine-pct', routinePct + '%');
+      setText('k-routine-badge', `${routineDone} / ${routineTasks.length} Done`);
+      setText('k-routine-active', routineActive);
+      setText('k-routine-pending', routinePending);
+      document.getElementById('bar-routine').style.width = routinePct + '%';
+
+      const objTasks = t.filter(x => x.type === 'Objective Task');
+      const objDone = objTasks.filter(x => x.status === 'Completed').length;
+      const objActive = objTasks.filter(x => x.status === 'In Progress').length;
+      const objPending = objTasks.filter(x => x.status === 'Pending' || x.status === 'Overdue' || (x.due < today() && x.status !== 'Completed')).length;
+      const objPct = objTasks.length ? Math.round((objDone / objTasks.length) * 100) : 0;
+
+      setText('k-obj-pct', objPct + '%');
+      setText('k-obj-badge', `${objDone} / ${objTasks.length} Done`);
+      setText('k-obj-active', objActive);
+      setText('k-obj-pending', objPending);
+      document.getElementById('bar-objective').style.width = objPct + '%';
+
+      const approvedCount = ap.filter(x => ['Approved', 'Completed'].includes(x.status)).length;
+      const pendingApCount = ap.filter(x => x.status === 'Pending').length;
+      const rejectedApCount = ap.filter(x => x.status === 'Rejected').length;
+      const approvalRate = ap.length ? Math.round((approvedCount / ap.length) * 100) : 0;
+
+      setText('k-approvals', ap.length);
+      setText('k-approval-rate', approvalRate + '% Approved');
+      setText('k-approved', approvedCount);
+      setText('k-pend-approval', pendingApCount);
+      setText('k-rej-approval', rejectedApCount);
+
+      const supplyStatus = {
+        Pending: supplies.filter(x => x.status === 'Pending').length,
+        'In Progress': supplies.filter(x => x.status === 'In Progress').length,
+        Completed: supplies.filter(x => x.status === 'Completed').length,
+        Rejected: supplies.filter(x => x.status === 'Rejected').length
+      };
+      const supDoneRate = supplies.length ? Math.round((supplyStatus.Completed / supplies.length) * 100) : 0;
+
+      setText('k-supplies', supplies.length);
+      setText('k-sup-done-rate', supDoneRate + '% Completed');
+      setText('k-pend-sup', supplyStatus.Pending);
+      setText('k-progress-sup', supplyStatus['In Progress']);
+      setText('k-done-sup', supplyStatus.Completed);
+      setText('k-rejected-sup', supplyStatus.Rejected);
+
+      /* ---------------- SECTION 2: Attendance & Duty Coverage (1 Staff = 1 Count) ---------------- */
+      const totalStaffCount = data.members.length;
+      const windowDays = getReportingDaysCount();
+
+      const leaveRows = att.filter(x => (x.recordType || x.status) === 'Leave');
+      const lateRows = att.filter(x => (x.recordType || x.status) === 'Late');
+      const unpaidRows = att.filter(x => (x.recordType || x.status) === 'Unpaid Leave');
+      const absentRows = att.filter(x => (x.recordType || x.status) === 'Absent');
+
+      // 1 Staff = 1 Count regardless of how many times they were late/leave/unpaid/absent in the selected range
+      const uniqueLeaveStaffCount = new Set(leaveRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueLateStaffCount = new Set(lateRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueUnpaidStaffCount = new Set(unpaidRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueAbsentStaffCount = new Set(absentRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+
+      const leaveDays = leaveRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const lateTimes = lateRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const unpaidDays = unpaidRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const absentDays = absentRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+
+      const leaveDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueLeaveStaffCount / totalStaffCount) * 100) : 0;
+      const lateDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueLateStaffCount / totalStaffCount) * 100) : 0;
+      const unpaidDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueUnpaidStaffCount / totalStaffCount) * 100) : 0;
+      const absentDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueAbsentStaffCount / totalStaffCount) * 100) : 0;
+
+      setText('k-leave-count', uniqueLeaveStaffCount);
+      setText('k-leave-records', leaveRows.length);
+      setText('k-leave-days', leaveDays);
+      setText('k-leave-dept-pct', formatPct(leaveDeptPct) + ' Staff');
+      setText('k-leave-impact-text', formatPct(leaveDeptPct));
+      setText('k-leave-staff-ratio', `${uniqueLeaveStaffCount} / ${totalStaffCount} staff`);
+      document.getElementById('bar-att-leave').style.width = leaveDeptPct + '%';
+
+      setText('k-late-times', lateTimes);
+      setText('k-late-count', uniqueLateStaffCount);
+      setText('k-late-records', lateRows.length);
+      setText('k-late-dept-pct', formatPct(lateDeptPct) + ' Staff');
+      setText('k-late-impact-text', formatPct(lateDeptPct));
+      setText('k-late-staff-ratio', `${uniqueLateStaffCount} / ${totalStaffCount} staff`);
+      document.getElementById('bar-att-late').style.width = lateDeptPct + '%';
+
+      setText('k-unpaid-count', uniqueUnpaidStaffCount);
+      setText('k-unpaid-records', unpaidRows.length);
+      setText('k-unpaid-days', unpaidDays);
+      setText('k-unpaid-dept-pct', formatPct(unpaidDeptPct) + ' Staff');
+      setText('k-unpaid-impact-text', formatPct(unpaidDeptPct));
+      setText('k-unpaid-staff-ratio', `${uniqueUnpaidStaffCount} / ${totalStaffCount} staff`);
+      document.getElementById('bar-att-unpaid').style.width = unpaidDeptPct + '%';
+
+      setText('k-absent-count', uniqueAbsentStaffCount);
+      setText('k-absent-records', absentRows.length);
+      setText('k-absent-days', absentDays);
+      setText('k-absent-dept-pct', formatPct(absentDeptPct) + ' Staff');
+      setText('k-absent-impact-text', formatPct(absentDeptPct));
+      setText('k-absent-staff-ratio', `${uniqueAbsentStaffCount} / ${totalStaffCount} staff`);
+      document.getElementById('bar-att-absent').style.width = absentDeptPct + '%';
+
+      setText('att-team-size', totalStaffCount);
+      setText('att-per-staff-pct', totalStaffCount > 0 ? formatPct(100 / totalStaffCount) : '0%');
+      setText('att-window-days', windowDays);
+      setText('att-total-exceptions', att.length);
+
+      // Leave Category Breakdown (1 Staff = 1 Count per category)
+      const allLeaveLike = [...leaveRows];
+      const catNames = [...new Set([...(data.leaveCategories || []), ...allLeaveLike.map(x => x.category).filter(Boolean)])];
+      const catColors = ['bg-amber-500', 'bg-indigo-500', 'bg-emerald-500', 'bg-orange-500', 'bg-sky-500', 'bg-violet-500'];
+
+      document.getElementById('leave-category-bars').innerHTML = catNames.map((cat, idx) => {
+        const rows = allLeaveLike.filter(r => (r.category || (r.recordType === 'Unpaid Leave' ? 'Unpaid Leave' : 'Uncategorized')) === cat);
+        const uniqueStaffInCat = new Set(rows.map(r => (r.name || '').trim()).filter(Boolean)).size;
+        const days = rows.reduce((s, r) => s + (Number(r.duration) || 1), 0);
+        const staffPct = totalStaffCount > 0 ? Math.min(100, (uniqueStaffInCat / totalStaffCount) * 100) : 0;
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${esc(cat)}</span>
+              <span class="text-slate-600">
+                <b>${uniqueStaffInCat}</b> staff (${rows.length} logs · ${days} d) · <b class="text-indigo-700">${formatPct(staffPct)}</b> of Team
+              </span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${catColors[idx % catColors.length]} transition-all duration-300" style="width:${staffPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<p class="muted">No leave categories configured.</p>';
+
+      drawChart('attendanceChart', 'doughnut', ['Leave (Staff)', 'Late (Staff)', 'Unpaid Leave (Staff)', 'Absent (Staff)'], [uniqueLeaveStaffCount, uniqueLateStaffCount, uniqueUnpaidStaffCount, uniqueAbsentStaffCount], ['#f59e0b', '#6366f1', '#f97316', '#f43f5e']);
+
+      /* ---------------- SECTION 3: Assets & Damage Estimate ---------------- */
+      const offAssets = assets.filter(x => (x.subType || 'Office') === 'Office');
+      const vehAssets = assets.filter(x => (x.subType || 'Office') === 'Vehicle');
+      const offAssetQty = offAssets.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+      const vehAssetQty = vehAssets.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+
+      const offInc = inc.filter(x => (x.subType || 'Office') === 'Office');
+      const vehInc = inc.filter(x => (x.subType || 'Office') === 'Vehicle');
+
+      const offActiveInc = offInc.filter(x => isActiveIncidentStatus(x));
+      const vehActiveInc = vehInc.filter(x => isActiveIncidentStatus(x));
+
+      const offResolvedInc = offInc.filter(x => isIncidentRowClosed(x));
+      const vehResolvedInc = vehInc.filter(x => isIncidentRowClosed(x));
+
+      const offIncActiveQty = offActiveInc.reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+      const vehIncActiveQty = vehActiveInc.reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+
+      const offIncPct = offAssetQty > 0 ? Math.min(100, (offIncActiveQty / offAssetQty) * 100) : 0;
+      const offAssetPct = offAssetQty > 0 ? Math.max(0, 100 - offIncPct) : 0;
+
+      const vehIncPct = vehAssetQty > 0 ? Math.min(100, (vehIncActiveQty / vehAssetQty) * 100) : 0;
+      const vehAssetPct = vehAssetQty > 0 ? Math.max(0, 100 - vehIncPct) : 0;
+
+      // ONLY Estimate Cost displayed on Executive cards (for active damaged items)
+      const offActiveEstCost = offActiveInc.reduce((s, x) => s + (Number(x.estimateCost) || 0), 0);
+      const vehActiveEstCost = vehActiveInc.reduce((s, x) => s + (Number(x.estimateCost) || 0), 0);
+
+      setText('k-off-assets-pct', formatPct(offAssetPct));
+      setText('k-off-inc-pct', formatPct(offIncPct));
+      setText('k-off-assets-count', offAssetQty);
+      setText('k-off-inc-active-qty', offIncActiveQty);
+      setText('k-off-inc-active-count', offActiveInc.length);
+      setText('k-off-est-cost', offActiveEstCost.toLocaleString());
+
+      setText('k-veh-assets-pct', formatPct(vehAssetPct));
+      setText('k-veh-inc-pct', formatPct(vehIncPct));
+      setText('k-veh-assets-count', vehAssetQty);
+      setText('k-veh-inc-active-qty', vehIncActiveQty);
+      setText('k-veh-inc-active-count', vehActiveInc.length);
+      setText('k-veh-est-cost', vehActiveEstCost.toLocaleString());
+
+      setText('btn-off-res-count', offResolvedInc.length);
+      setText('btn-veh-res-count', vehResolvedInc.length);
+
+      /* ---------------- SECTION 4: Vehicle Fuel Analytics & Per-Car Graph ---------------- */
+      const uniqueFueledCars = new Set(fuel.map(x => x.car).filter(Boolean));
+      const allKnownCars = [...new Set([...(data.vehicleAssetNames || []), ...(data.fuelCarTypes || []), ...uniqueFueledCars])].filter(Boolean);
+      const totalTimes = fuel.reduce((s, x) => s + (Math.max(1, Number(x.times) || 1)), 0);
+      const totalLiters = fuel.reduce((s, x) => s + (Number(x.liters) || 0), 0);
+      const totalMoney = fuel.reduce((s, x) => s + (Number(x.money) || 0), 0);
+      const avgLiter = totalTimes > 0 ? Math.round((totalLiters / totalTimes) * 10) / 10 : 0;
+
+      setText('k-fuel-unique-cars', uniqueFueledCars.size);
+      setText('k-fuel-registered-cars', allKnownCars.length);
+      setText('k-veh-fuel-entries', fuel.length);
+      setText('k-veh-fuel-times', totalTimes.toLocaleString());
+      setText('k-veh-fuel-liters', totalLiters.toLocaleString() + ' L');
+      setText('k-fuel-avg-liter', avgLiter.toLocaleString() + ' L');
+      setText('k-veh-fuel-money', totalMoney.toLocaleString());
+
+      drawFuelPerCarChart(allKnownCars, fuel);
+      renderKeyActionItems(t);
+
+      /* ---------------- Supplementary Charts ---------------- */
+      const done = t.filter(x => x.status === 'Completed').length;
+      const active = t.filter(x => x.status === 'In Progress').length;
+      const pending = t.filter(x => x.status === 'Pending').length;
+      const overdue = t.filter(x => x.status === 'Overdue' || (x.due < today() && x.status !== 'Completed')).length;
+      drawChart('taskChart', 'doughnut', ['Completed', 'In Progress', 'Pending', 'Overdue'], [done, active, pending, overdue], ['#10b981', '#6366f1', '#f59e0b', '#f43f5e']);
+      drawOperationalChart();
+    }
+
+    function renderKeyActionItems(tasksList) {
+      const totalTasks = tasksList.length;
+      const doneTasks = tasksList.filter(x => x.status === 'Completed').length;
+      const overdueTasks = tasksList.filter(x => x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+      const overallPct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+      setText('ka-total-tasks', totalTasks);
+      setText('ka-done-tasks', doneTasks);
+      setText('ka-overdue-tasks', overdueTasks);
+      setText('ka-overall-pct', overallPct + '%');
+
+      const ownerNames = [...new Set([
+        ...data.members.map(m => m.name).filter(Boolean),
+        ...tasksList.map(x => x.owner).filter(Boolean)
+      ])];
+
+      const tbody = document.getElementById('key-actions-staff-table');
+      if (!tbody) return;
+
+      if (!ownerNames.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No team members or tasks recorded for the selected date range.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = ownerNames.map(owner => {
+        const memberObj = data.members.find(m => m.name === owner);
+        const myTasks = tasksList.filter(x => x.owner === owner);
+        const assigned = myTasks.length;
+        const completed = myTasks.filter(x => x.status === 'Completed').length;
+        const overdue = myTasks.filter(x => x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+        const activeOrPending = Math.max(0, assigned - completed - overdue);
+        const completionPct = assigned > 0 ? Math.round((completed / assigned) * 100) : 0;
+
+        const barColor = completionPct >= 80 ? 'bg-emerald-500' : completionPct >= 50 ? 'bg-indigo-600' : 'bg-amber-500';
+
+        const deliverablesHtml = myTasks.length
+          ? `<div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">` + myTasks.map(tk => {
+              const isLate = tk.status === 'Overdue' || (tk.due && tk.due < today() && tk.status !== 'Completed');
+              const badgeCls = tk.status === 'Completed'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : isLate
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200';
+              const statusText = tk.status === 'Completed' ? 'Done (100%)' : isLate ? `Overdue (${tk.due || ''})` : `${tk.status} (${tk.progress || 0}%)`;
+              return `
+                <div class="flex items-start justify-between gap-2 text-[11px] bg-slate-50/90 rounded-lg px-2 py-1 border border-slate-100">
+                  <span class="font-medium text-slate-800">${esc(tk.code ? tk.code + ' · ' : '')}${esc(tk.title)}</span>
+                  <span class="px-1.5 py-0.5 rounded border font-semibold whitespace-nowrap ${badgeCls}">${esc(statusText)}</span>
+                </div>
+              `;
+            }).join('') + `</div>`
+          : `<span class="muted">No tasks assigned in this period</span>`;
+
+        return `
+          <tr class="border-t align-top hover:bg-slate-50/70">
+            <td class="p-3">
+              <div class="font-bold text-slate-900">${esc(owner)}</div>
+              <div class="muted">${esc(memberObj?.role || 'Staff Member')}</div>
+            </td>
+            <td class="p-3 text-center font-bold text-slate-800">${assigned}</td>
+            <td class="p-3 text-center font-bold text-emerald-700">${completed}</td>
+            <td class="p-3 text-center font-semibold text-indigo-700">${activeOrPending}</td>
+            <td class="p-3 text-center">
+              ${overdue > 0 ? `<span class="tag bg-rose-50 text-rose-700">${overdue} Overdue</span>` : `<span class="text-slate-400 font-semibold">0</span>`}
+            </td>
+            <td class="p-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <b class="text-slate-900">${completionPct}%</b>
+                <span class="muted">${completed}/${assigned}</span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} transition-all duration-300" style="width:${completionPct}%"></div>
+              </div>
+            </td>
+            <td class="p-3">${deliverablesHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function drawFuelPerCarChart(carList, fuelRows) {
+      const labels = carList.length ? carList : ['No Vehicles Registered'];
+      const timesData = labels.map(car => fuelRows.filter(f => f.car === car).reduce((s, f) => s + (Math.max(1, Number(f.times) || 1)), 0));
+      const litersData = labels.map(car => fuelRows.filter(f => f.car === car).reduce((s, f) => s + (Number(f.liters) || 0), 0));
+      const moneyData = labels.map(car => fuelRows.filter(f => f.car === car).reduce((s, f) => s + (Number(f.money) || 0), 0));
+
+      // Render exact numbers summary table
+      const summaryTbody = document.getElementById('fuel-per-car-summary-table');
+      if (summaryTbody) {
+        if (!carList.length) {
+          summaryTbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">No vehicles registered yet.</td></tr>`;
+        } else {
+          const rows = carList.map((car, i) => ({
+            car,
+            times: timesData[i],
+            liters: litersData[i],
+            money: moneyData[i]
+          })).sort((a, b) => b.money - a.money || b.liters - a.liters);
+
+          const sumTimes = rows.reduce((s, r) => s + r.times, 0);
+          const sumLiters = rows.reduce((s, r) => s + r.liters, 0);
+          const sumMoney = rows.reduce((s, r) => s + r.money, 0);
+
+          summaryTbody.innerHTML = rows.map(r => {
+            const avgCost = r.times > 0 ? Math.round(r.money / r.times) : 0;
+            return `
+              <tr class="border-t hover:bg-slate-50/70">
+                <td class="p-2.5 font-semibold text-slate-800">${esc(r.car)}</td>
+                <td class="p-2.5 text-right font-bold text-indigo-700">${r.times.toLocaleString()} times</td>
+                <td class="p-2.5 text-right font-bold text-emerald-700">${r.liters.toLocaleString()} L</td>
+                <td class="p-2.5 text-right font-extrabold text-amber-700">${r.money.toLocaleString()}</td>
+                <td class="p-2.5 text-right text-slate-600">${avgCost.toLocaleString()}</td>
+              </tr>
+            `;
+          }).join('') + `
+            <tr class="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
+              <td class="p-2.5">Total (${rows.length} Vehicles)</td>
+              <td class="p-2.5 text-right text-indigo-700">${sumTimes.toLocaleString()} times</td>
+              <td class="p-2.5 text-right text-emerald-700">${sumLiters.toLocaleString()} L</td>
+              <td class="p-2.5 text-right text-amber-700">${sumMoney.toLocaleString()}</td>
+              <td class="p-2.5 text-right text-slate-600">${sumTimes > 0 ? Math.round(sumMoney / sumTimes).toLocaleString() : '0'}</td>
+            </tr>
+          `;
+        }
+      }
+
+      // Custom plugin to display numbers on top of bars
+      const barValueLabelsPlugin = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          chart.data.datasets.forEach((dataset, dsIndex) => {
+            const meta = chart.getDatasetMeta(dsIndex);
+            if (meta.hidden) return;
+            meta.data.forEach((bar, index) => {
+              const val = Number(dataset.data[index] || 0);
+              if (val <= 0) return;
+              let labelText = val.toLocaleString();
+              if (dsIndex === 0) labelText = val + 'x';
+              else if (dsIndex === 1) labelText = val + 'L';
+              ctx.fillStyle = dataset.backgroundColor || '#334155';
+              ctx.fillText(labelText, bar.x, bar.y - 3);
+            });
+          });
+          ctx.restore();
+        }
+      };
+
+      if (charts.fuelPerCarChart) charts.fuelPerCarChart.destroy();
+      charts.fuelPerCarChart = new Chart(document.getElementById('fuelPerCarChart'), {
+        type: 'bar',
+        plugins: [barValueLabelsPlugin],
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Refuel Times (အကြိမ်ရေ)',
+              data: timesData,
+              backgroundColor: '#4f46e5',
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Total Liters (L)',
+              data: litersData,
+              backgroundColor: '#10b981',
+              borderRadius: 6,
+              yAxisID: 'y1'
+            },
+            {
+              label: 'Money Amount',
+              data: moneyData,
+              backgroundColor: '#f59e0b',
+              borderRadius: 6,
+              yAxisID: 'y2'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 20 } },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const v = Number(ctx.raw || 0).toLocaleString();
+                  if (ctx.datasetIndex === 0) return ` Refuel Times: ${v} times`;
+                  if (ctx.datasetIndex === 1) return ` Total Liters: ${v} L`;
+                  return ` Money Amount: ${v}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Car Number / Vehicle' } },
+            y: {
+              type: 'linear',
+              position: 'left',
+              beginAtZero: true,
+              grace: '15%',
+              ticks: { precision: 0 },
+              title: { display: true, text: 'Refuel Times' }
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              beginAtZero: true,
+              grace: '15%',
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: 'Liters (L)' }
+            },
+            y2: {
+              type: 'linear',
+              position: 'right',
+              beginAtZero: true,
+              grace: '15%',
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: 'Money Amount' }
+            }
+          }
+        }
+      });
+    }
+
+    function operationalDepartmentName(x) {
+      return x.department || x.owner || 'Unassigned';
+    }
+
+    function drawOperationalChart() {
+      const inc = filtered('incidents'), sup = filtered('supplies');
+      const departments = [...new Set([...inc.map(operationalDepartmentName), ...sup.map(operationalDepartmentName)])].filter(Boolean);
+      const incCounts = departments.map(d => inc.filter(x => operationalDepartmentName(x) === d).length);
+      const supCounts = departments.map(d => sup.filter(x => operationalDepartmentName(x) === d).length);
+      if (charts.opsChart) charts.opsChart.destroy();
+      charts.opsChart = new Chart(document.getElementById('opsChart'), {
+        type: 'bar',
+        data: {
+          labels: departments,
+          datasets: [
+            { label: 'Incidents & Damage', data: incCounts, backgroundColor: '#ef4444', borderWidth: 0, borderRadius: 6 },
+            { label: 'Supply Requests', data: supCounts, backgroundColor: '#22c55e', borderWidth: 0, borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: {
+            x: { title: { display: true, text: 'Department' } },
+            y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Record Count' } }
+          }
+        }
+      });
+    }
+
+    /* =========================================================================
+       POP-UP DETAIL MODALS (WITH SEPARATE DAMAGED VS RESOLVED VIEWS)
+       ========================================================================= */
+    function detailTable(title, rows, cols, extraSummary = '', modalTabsHtml = '') {
+      const head = cols.map(c => `<th class="text-left p-2.5 bg-slate-50 font-semibold text-slate-700">${esc(c[1])}</th>`).join('');
+      const body = rows.map(x => `<tr class="border-t hover:bg-slate-50/70">${cols.map(c => `<td class="p-2.5 align-top">${c[3] ? c[2](x) : esc(c[2](x) ?? '—')}</td>`).join('')}</tr>`).join('') || `<tr><td class="p-6 text-center text-slate-400" colspan="${cols.length}">No matching records for this view and date range.</td></tr>`;
+
+      document.getElementById('detail-title').textContent = title;
+      document.getElementById('detail-subtitle').textContent = `${rows.length} record(s)${extraSummary ? ' · ' + extraSummary : ''} · Based on active date filter`;
+
+      const tabsWrap = document.getElementById('detail-modal-tabs');
+      if (modalTabsHtml) {
+        tabsWrap.innerHTML = modalTabsHtml;
+        tabsWrap.classList.remove('hidden');
+      } else {
+        tabsWrap.innerHTML = '';
+        tabsWrap.classList.add('hidden');
+      }
+
+      document.getElementById('detail-content').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeKpiDetail() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    function showResolvedIncidentsModal(subType) {
+      showIncidentModalByState(subType, 'resolved');
+    }
+
+    function showIncidentModalByState(subType, state) {
+      const isOffice = subType === 'Office';
+      const allSubRows = filtered('incidents').filter(x => (x.subType || 'Office') === subType);
+      const activeRows = allSubRows.filter(x => isActiveIncidentStatus(x));
+      const resolvedRows = allSubRows.filter(x => isIncidentRowClosed(x));
+
+      const tabsHtml = `
+        <button type="button" onclick="showIncidentModalByState('${subType}','damaged')" class="px-3 py-1.5 rounded-md text-xs font-semibold ${state === 'damaged' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white/60'}">
+          Damaged / Unresolved (${activeRows.length})
+        </button>
+        <button type="button" onclick="showIncidentModalByState('${subType}','resolved')" class="px-3 py-1.5 rounded-md text-xs font-semibold ${state === 'resolved' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white/60'}">
+          Repaired / Resolved History (${resolvedRows.length})
+        </button>
+      `;
+
+      if (state === 'damaged') {
+        const estSum = activeRows.reduce((s, x) => s + (Number(x.estimateCost) || 0), 0);
+        const cols = [
+          ['Date', 'Date', x => x.date],
+          ['Title', 'Damaged Item / Issue', x => x.title],
+          ['Asset', isOffice ? 'Office Asset' : 'Car Number', x => x.type],
+          ...(isOffice ? [['Dept', 'Department', x => x.department || '—']] : []),
+          ['Qty', 'Damaged Qty', x => x.qty ?? 1],
+          ['Status', 'Status', x => statusTag(x.status), true],
+          ['Est', 'Estimate Cost', x => Number(x.estimateCost || 0).toLocaleString()],
+          ['Notes', 'Notes', x => x.notes || '—']
+        ];
+        detailTable(
+          `${subType} Assets — Currently Damaged / Active Issues`,
+          activeRows,
+          cols,
+          `Total Estimate Cost: ${estSum.toLocaleString()}`,
+          tabsHtml
+        );
+      } else {
+        const estSum = resolvedRows.reduce((s, x) => s + (Number(x.estimateCost) || 0), 0);
+        const actSum = resolvedRows.reduce((s, x) => s + (Number(x.actualCost) || 0), 0);
+        const diffSum = estSum - actSum;
+        const cols = [
+          ['Date', 'Date', x => x.date],
+          ['Title', 'Repaired Item / Issue', x => x.title],
+          ['Asset', isOffice ? 'Office Asset' : 'Car Number', x => x.type],
+          ...(isOffice ? [['Dept', 'Department', x => x.department || '—']] : []),
+          ['Qty', 'Qty', x => x.qty ?? 1],
+          ['Est', 'Estimate Cost', x => Number(x.estimateCost || 0).toLocaleString()],
+          ['Act', 'Actual Cost', x => x.actualCost !== null && x.actualCost !== undefined ? Number(x.actualCost).toLocaleString() : '—'],
+          ['Diff', 'Diff (Est − Act)', x => formatCostDiff(x.estimateCost, x.actualCost), true],
+          ['Notes', 'Repair Notes', x => x.notes || '—']
+        ];
+        detailTable(
+          `${subType} Assets — Repaired / Resolved History`,
+          resolvedRows,
+          cols,
+          `Est: ${estSum.toLocaleString()} · Actual: ${actSum.toLocaleString()} · Net Diff: ${diffSum >= 0 ? '+' : ''}${diffSum.toLocaleString()}`,
+          tabsHtml
+        );
+      }
+    }
+
+    function showKpiDetail(kind) {
+      const taskCols = [
+        ['Code', 'ID', x => x.code],
+        ['Task', 'Task / Deliverable', x => x.title],
+        ['Owner', 'Assigned Member', x => x.owner],
+        ['Due', 'Due Date', x => x.due],
+        ['Progress', 'Progress', x => x.progress + '%'],
+        ['Status', 'Status', x => statusTag(x.status), true],
+        ['Notes', 'Notes', x => x.notes]
+      ];
+      const attCols = [
+        ['Staff', 'Staff Name', x => x.name],
+        ['Type', 'Record Type', x => x.recordType || x.status],
+        ['Category', 'Leave Category', x => x.category || '—'],
+        ['From', 'From Date', x => x.from || x.date],
+        ['To', 'To Date', x => x.to || x.date],
+        ['Duration', 'Duration (Days/Count)', x => x.duration ?? 1],
+        ['Remarks', 'Remarks', x => x.notes]
+      ];
+      const fuelCols = [
+        ['Date', 'Date', x => x.date],
+        ['Car', 'Car Number', x => x.car || '—'],
+        ['Driver', 'Driver / Reported By', x => x.owner || '—'],
+        ['Times', 'Times Refueled', x => (x.times ?? 1) + ' times'],
+        ['Liters', 'Liter Amount', x => (x.liters ?? 0) + ' L'],
+        ['Money', 'Money Amount', x => Number(x.money ?? 0).toLocaleString()],
+        ['Notes', 'Notes', x => x.notes]
+      ];
+
+      if (kind === 'incidents_office') {
+        showIncidentModalByState('Office', 'damaged');
+        return;
+      }
+      if (kind === 'incidents_vehicle') {
+        showIncidentModalByState('Vehicle', 'damaged');
+        return;
+      }
+
+      const map = {
+        tasks_routine: ['Daily / Routine Tasks', filtered('tasks').filter(x => (x.type || 'Routine Task') === 'Routine Task'), taskCols, ''],
+        tasks_objective: ['Objective Tasks', filtered('tasks').filter(x => x.type === 'Objective Task'), taskCols, ''],
+        attendance: ['All Attendance & Duty Exceptions', filtered('attendance'), attCols, ''],
+        attendance_leave: ['Leave Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Leave'), attCols, ''],
+        attendance_late: ['Late Arrival Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Late'), attCols, ''],
+        attendance_unpaid: ['Unpaid Leave Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Unpaid Leave'), attCols, ''],
+        attendance_absent: ['Absent Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Absent'), attCols, ''],
+        vehicle_fuel_log: ['Vehicle Fuel Log', filtered('fuel'), fuelCols, ''],
+        supplies: ['Supply Requests', filtered('supplies'), [
+          ['Item', 'Item / Service', x => x.name],
+          ['Cat', 'Category / Qty', x => (x.category || '') + ' / ' + (x.qty || '')],
+          ['Dept', 'Department', x => x.department || '—'],
+          ['Req', 'Requested By', x => x.owner],
+          ['Date', 'Date', x => x.date],
+          ['Status', 'Status', x => statusTag(x.status), true],
+          ['Notes', 'Notes', x => x.notes]
+        ], ''],
+        approvals: ['MD Decisions & Approvals', filtered('approvals'), [
+          ['Request', 'Request / Decision', x => x.title],
+          ['Category', 'Category', x => x.category],
+          ['Owner', 'Department / Requester', x => x.owner],
+          ['Date', 'Date', x => x.date],
+          ['Status', 'Decision', x => statusTag(x.status), true],
+          ['Remarks', 'Remarks', x => x.notes]
+        ], '']
+      };
+      const d = map[kind];
+      if (d) detailTable(d[0], d[1], d[2], d[3] || '');
+    }
+
+    function setText(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    }
+
+    function drawChart(id, type, labels, values, colors = ['#10b981', '#6366f1', '#f59e0b', '#f43f5e', '#0ea5e9']) {
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), {
+        type,
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, borderRadius: 6 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: type === 'doughnut' ? 'bottom' : 'top' } },
+          scales: type === 'bar' ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : {}
+        }
+      });
+    }
+
+    function exportCSV() {
+      let rows = [['Record Type', 'Part', 'ID', 'Date', 'Title / Name', 'Category / Asset / Car', 'Owner / Qty / Liters', 'Status / Times', 'Estimate Cost / Money', 'Actual Cost', 'Notes']];
+      Object.entries(data).forEach(([k, arr]) => {
+        if (Array.isArray(arr)) {
+          arr.forEach(x => rows.push([
+            k,
+            x.subType || '',
+            x.code || x.id,
+            x.date || x.due || '',
+            x.title || x.name || x.car || x.code || '',
+            x.category || x.type || x.car || '',
+            x.owner || x.name || x.qty || x.liters || '',
+            x.status || x.times || '',
+            x.estimateCost !== undefined ? x.estimateCost : (x.money || ''),
+            x.actualCost !== undefined && x.actualCost !== null ? x.actualCost : '',
+            x.notes || x.resp || ''
+          ]));
+        }
+      });
+      let csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+      download(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), 'admin_duty_dashboard.csv');
+    }
+
+    function backupJSON() {
+      download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'admin_duty_backup.json');
+    }
+
+    function download(blob, name) {
+      let a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    /* Initialization */
+    document.getElementById('obj-start').value = today();
+    document.getElementById('obj-end').value = today();
+    ['task-date', 'task-due', 'att-from', 'att-to', 'asset-date', 'inc-date', 'fuel-date', 'sup-date', 'ap-date'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = today();
+    });
+
+    applyPreset();
+    populateTaskOwners();
+    populateObjectiveOptions();
+    updateTaskType();
+    updateTaskProgressControls();
+    populateAttendanceStaff();
+    renderLeaveCategories();
+    toggleAttendanceCategory();
+    switchAssetSubTab('Office');
+    switchIncidentSubTab('Office');
+    updateStorage();
+    render();
+    if (window.lucide) lucide.createIcons();
+  </script>
+    <script>
+  window.addEventListener('message', (event) => {
+    const msg = event.data || {};
+
+    // Hide tabs 2, 3, 5 for Staff role while keeping design intact
+    if (msg.type === 'APPLY_ROLE_TABS' && msg.role === 'Staff') {
+      const hideNums = msg.hideTabs || [2, 3, 5];
+      const candidateTabs = document.querySelectorAll('[data-tab], .tab, .nav-tab, button');
+      candidateTabs.forEach((el) => {
+        const txt = (el.textContent || '').trim();
+        hideNums.forEach((n) => {
+          if (txt.startsWith(n + '.') || txt.startsWith(n + ' ') || el.dataset.tab === String(n)) {
+            el.style.display = 'none';
+          }
+        });
+      });
+    }
+
+    // Receive live data from server
+    if (msg.type === 'PORTAL_SYNC') {
+      window.__PORTAL_CONTEXT__ = msg;
+      window.dispatchEvent(new CustomEvent('portal-data-synced', { detail: msg }));
+    }
+  });
+
+  // Helper function inside dashboard when HOD/Management saves data:
+  // window.saveToPortal('Administration', { id: '...', title: '...' });
+  window.saveToPortal = function(department, item, mode = 'upsert') {
+    window.parent.postMessage({
+      type: 'SAVE_DEPT_DATA',
+      department,
+      item,
+      mode
+    }, '*');
+  };
+</script>
+</body>
+</html>

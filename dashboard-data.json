@@ -1,0 +1,17 @@
+{
+  "Administration": {
+    "records": [],
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  "HR": {
+    "records": [],
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  "Payment": {
+    "records": [],
+    "updatedAt": null,
+    "updatedBy": null
+  }
+}

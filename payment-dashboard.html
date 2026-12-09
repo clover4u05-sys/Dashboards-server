@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Department Operations Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', 'Noto Sans Myanmar', sans-serif; background: #F8FAFC; color: #0F172A; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    body.presentation-mode .hide-in-presentation { display: none !important; }
+    body.presentation-mode .presentation-banner { display: flex !important; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .shadow-sm, .shadow-md { box-shadow: none !important; border: 1px solid #E2E8F0 !important; }
+    }
+    .tab { padding: 12px 15px; white-space: nowrap; font-size: 13px; font-weight: 600; color: #94a3b8; border-bottom: 2px solid transparent; transition: all .15s; }
+    .tab:hover { color: #e2e8f0; }
+    .tab.active { color: white; border-color: #818cf8; }
+    .panel { background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .field { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 10px; font-size: 13px; background: white; }
+    .field:focus { outline: 2px solid #a5b4fc; border-color: #818cf8; }
+    .btn { padding: 9px 13px; border-radius: 9px; font-size: 12px; font-weight: 600; transition: all .15s; }
+    .primary { background: #4f46e5; color: white; }
+    .primary:hover { background: #4338ca; }
+    .secondary { background: #f1f5f9; color: #334155; }
+    .secondary:hover { background: #e2e8f0; }
+    .danger { background: #fff1f2; color: #be123c; }
+    .kpi { background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    .muted { font-size: 11px; color: #64748b; }
+    .tag { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .hidden { display: none !important; }
+    .section-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- MD Presentation Mode Banner -->
+  <div class="presentation-banner hidden bg-slate-900 text-white px-6 py-2.5 items-center justify-between text-sm sticky top-0 z-50 no-print">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <b>MD Boardroom Presentation Mode — Payment Department</b>
+      <span class="text-slate-400 hidden sm:inline">| Executive View</span>
+    </div>
+    <button onclick="togglePresentationMode()" class="bg-white/10 hover:bg-white/20 px-3 py-1 rounded-md text-xs">Exit Presentation Mode</button>
+  </div>
+
+  <!-- Top Navigation & Global Date Range Filter -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-4">
+        <div class="flex items-center gap-3">
+          <div class="bg-indigo-600 p-2.5 rounded-xl"><i data-lucide="wallet" class="w-6 h-6"></i></div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold">Payment Department Operations Dashboard</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Executive Financial & Payment Review for Managing Director (MD) • <span id="period-label" class="text-indigo-300 font-medium">All Reporting Dates</span></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="preset" onchange="applyPreset()" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2">
+            <option value="ALL">All Dates</option>
+            <option value="MONTH">This Month</option>
+            <option value="30">Last 30 Days</option>
+            <option value="CUSTOM">Custom Range</option>
+          </select>
+          <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+            <span class="text-slate-400">From</span>
+            <input type="date" id="from" onchange="customDates()" class="bg-transparent text-white focus:outline-none" />
+            <span class="text-slate-500">–</span>
+            <span class="text-slate-400">To</span>
+            <input type="date" id="to" onchange="customDates()" class="bg-transparent text-white focus:outline-none" />
+          </div>
+          <button onclick="updateStorage()" class="hide-in-presentation bg-slate-800 border border-slate-700 text-xs px-3 py-2 rounded-lg" title="LocalStorage Size">
+            <i data-lucide="hard-drive" class="inline w-3.5 h-3.5 text-indigo-300"></i> <span id="storage">0 KB</span>
+          </button>
+          <button onclick="togglePresentationMode()" class="hide-in-presentation bg-indigo-600 hover:bg-indigo-500 text-xs px-3 py-2 rounded-lg font-medium">
+            <i data-lucide="presentation" class="inline w-4 h-4"></i> MD View
+          </button>
+          <button onclick="openConfirmModal('resetAll')" class="hide-in-presentation bg-rose-600 hover:bg-rose-500 text-xs px-3 py-2 rounded-lg font-medium">
+            <i data-lucide="trash-2" class="inline w-4 h-4"></i> Reset Data
+          </button>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-2 rounded-lg" title="Print Report">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <nav class="flex gap-1 overflow-x-auto hide-in-presentation">
+        <button class="tab active" data-tab="executive" onclick="switchTab('executive')">1. Executive Summary</button>
+        <button class="tab" data-tab="objectives" onclick="switchTab('objectives')">2. Objectives & Goals</button>
+        <button class="tab" data-tab="entry" onclick="switchTab('entry')">3. Data Entry & Operations</button>
+        <button class="tab" data-tab="team" onclick="switchTab('team')">4. Team Profiles & Workload</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- =====================================================================
+         TAB 1: EXECUTIVE SUMMARY (5 DISTINCT SECTIONS)
+         ===================================================================== -->
+    <section id="view-executive" class="space-y-8">
+
+      <!-- SECTION 1: OPERATIONS, TASKS & APPROVALS -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-indigo-100 text-indigo-800">Section 1</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Daily Tasks, Objectives, MD Payment Approvals & Payment Requests</h2>
+          </div>
+          <span class="muted">Core payment execution & executive approvals</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Card 1: Daily / Routine Task % -->
+          <div class="kpi cursor-pointer hover:border-indigo-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('tasks_routine')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('tasks_routine')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Daily / Routine Task %</p>
+              <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="check-square" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-routine-pct" class="text-3xl text-slate-900">0%</b>
+              <span id="k-routine-badge" class="tag bg-indigo-50 text-indigo-700">0 / 0 Done</span>
+            </div>
+            <p class="muted mt-2">Active <b id="k-routine-active" class="text-slate-700">0</b> · Pending/Late <b id="k-routine-pending" class="text-rose-600">0</b></p>
+            <div class="h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+              <div id="bar-routine" class="h-full bg-indigo-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Objective Task % -->
+          <div class="kpi cursor-pointer hover:border-violet-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('tasks_objective')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('tasks_objective')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Objective Task %</p>
+              <span class="p-1.5 rounded-lg bg-violet-50 text-violet-600"><i data-lucide="target" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-obj-pct" class="text-3xl text-slate-900">0%</b>
+              <span id="k-obj-badge" class="tag bg-violet-50 text-violet-700">0 / 0 Done</span>
+            </div>
+            <div id="k-obj-entries-list" class="mt-2 space-y-1 max-h-20 overflow-y-auto text-[11px] text-slate-700"></div>
+            <p class="muted mt-2">Entries <b id="k-obj-entries" class="text-violet-700">0</b> · Goals <b id="k-obj-goals" class="text-indigo-700">0</b> · Active <b id="k-obj-active" class="text-slate-700">0</b> · Pending/Late <b id="k-obj-pending" class="text-rose-600">0</b></p>
+            <div class="h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+              <div id="bar-objective" class="h-full bg-violet-600 transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Card 3: MD Decisions / Approvals -->
+          <div class="kpi cursor-pointer hover:border-emerald-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('approvals')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('approvals')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">MD Payment Approvals</p>
+              <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="stamp" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-approvals" class="text-3xl text-slate-900">0</b>
+              <span id="k-approval-rate" class="tag bg-emerald-50 text-emerald-700">0% Approved</span>
+            </div>
+            <p class="muted mt-3">Approved <b id="k-approved" class="text-emerald-700">0</b> · Pending <b id="k-pend-approval" class="text-amber-600">0</b> · Rejected <b id="k-rej-approval" class="text-rose-600">0</b></p>
+          </div>
+
+          <!-- Card 4: Payment & Particular Entries -->
+          <div class="kpi cursor-pointer hover:border-sky-400 hover:shadow-md transition" role="button" tabindex="0" onclick="showKpiDetail('ledger_all')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('ledger_all')}">
+            <div class="flex items-center justify-between">
+              <p class="muted uppercase font-bold tracking-wide">Payment Ledger Entries</p>
+              <span class="p-1.5 rounded-lg bg-sky-50 text-sky-600"><i data-lucide="banknote" class="w-4 h-4"></i></span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-ledger-total" class="text-3xl text-slate-900">0</b>
+              <span id="k-ledger-paid-rate" class="tag bg-sky-50 text-sky-700">0% Paid</span>
+            </div>
+            <p class="muted mt-2">Paid <b id="k-ledger-paid" class="text-emerald-700">0</b> · Unpaid <b id="k-ledger-unpaid" class="text-rose-600">0</b></p>
+            <p class="muted mt-0.5">Income <b id="k-ledger-inc-cnt" class="text-emerald-700">0</b> · Expense <b id="k-ledger-exp-cnt" class="text-amber-700">0</b></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: ATTENDANCE & DUTY COVERAGE (VISUAL & BREAKDOWN) -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-amber-100 text-amber-800">Section 2</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Attendance & Duty Coverage Analytics</h2>
+          </div>
+          <span class="muted" id="att-calc-basis">1 Staff = 1 Count per category (Unique Staff ÷ Total Team Size)</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="kpi cursor-pointer hover:border-amber-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_leave')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Leave</span>
+              <span id="k-leave-dept-pct" class="tag bg-amber-50 text-amber-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-leave-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-amber-700">days</span>
+              <span class="muted">(<b id="k-leave-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-leave" class="h-full bg-amber-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-leave-impact-text" class="text-slate-700">0%</b> (<span id="k-leave-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-indigo-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_late')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Late Arrivals</span>
+              <span id="k-late-dept-pct" class="tag bg-indigo-50 text-indigo-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-late-times" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-indigo-700">times</span>
+              <span class="muted">(<b id="k-late-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-late" class="h-full bg-indigo-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-late-impact-text" class="text-slate-700">0%</b> (<span id="k-late-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-orange-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_unpaid')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Unpaid Leave</span>
+              <span id="k-unpaid-dept-pct" class="tag bg-orange-50 text-orange-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-unpaid-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-orange-700">days</span>
+              <span class="muted">(<b id="k-unpaid-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-unpaid" class="h-full bg-orange-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-unpaid-impact-text" class="text-slate-700">0%</b> (<span id="k-unpaid-staff-ratio">0 / 0</span>)</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition" onclick="showKpiDetail('attendance_absent')">
+            <div class="flex items-center justify-between">
+              <span class="muted uppercase font-bold">Absent</span>
+              <span id="k-absent-dept-pct" class="tag bg-rose-50 text-rose-700">0% Staff</span>
+            </div>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-absent-days" class="text-3xl text-slate-900">0</b>
+              <span class="text-xs font-semibold text-rose-700">days</span>
+              <span class="muted">(<b id="k-absent-count">0</b> staff)</span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div id="bar-att-absent" class="h-full bg-rose-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <p class="muted mt-2">Staff affected: <b id="k-absent-impact-text" class="text-slate-700">0%</b> (<span id="k-absent-staff-ratio">0 / 0</span>)</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="panel lg:col-span-7 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-800">Leave Category Breakdown (1 Staff = 1 Count)</h3>
+                  <p class="muted mt-0.5">Unique staff count & percentage per leave category across active period</p>
+                </div>
+                <button onclick="showKpiDetail('attendance')" class="btn secondary text-xs">View Full Attendance Log</button>
+              </div>
+              <div id="leave-category-bars" class="mt-4 space-y-3"></div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-4 text-xs text-slate-600">
+              <span>Total Team Size: <b id="att-team-size" class="text-slate-900">0</b> staff (1 staff = <b id="att-per-staff-pct" class="text-indigo-700">0%</b>)</span>
+              <span>Reporting Window: <b id="att-window-days" class="text-slate-900">0</b> day(s)</span>
+              <span>Total Log Entries: <b id="att-total-exceptions" class="text-slate-900">0</b></span>
+            </div>
+          </div>
+
+          <div class="panel lg:col-span-5">
+            <h3 class="font-bold text-slate-800">Attendance Distribution (Unique Staff Count)</h3>
+            <p class="muted mt-0.5">1 Staff = 1 Count comparison across Leave, Late, Unpaid Leave & Absent</p>
+            <div class="h-56 mt-3"><canvas id="attendanceChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: PAYMENT CHANNELS & PARTICULAR EXPOSURE CONTROL -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-rose-100 text-rose-800">Section 3</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Payment Channels & Particular Exposure — Status & Pending Estimate</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="showResolvedIncidentsModal('Channel')" class="btn secondary text-xs">
+              <i data-lucide="check-circle-2" class="inline w-3.5 h-3.5 text-emerald-600"></i> Closed Channel Issues (<span id="btn-off-res-count">0</span>)
+            </button>
+            <button onclick="showResolvedIncidentsModal('Particular')" class="btn secondary text-xs">
+              <i data-lucide="check-circle-2" class="inline w-3.5 h-3.5 text-emerald-600"></i> Closed Particular History (<span id="btn-veh-res-count">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Payment Channels & Holds Card -->
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition border-l-4 border-l-indigo-500" role="button" tabindex="0" onclick="showKpiDetail('incidents_channel')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('incidents_channel')}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="muted uppercase font-bold tracking-wide">Bank / Payment Channels & Holds</p>
+                <div class="flex items-baseline gap-3 mt-2">
+                  <div>
+                    <span class="muted block">Healthy %</span>
+                    <b id="k-off-assets-pct" class="text-2xl text-emerald-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Hold / Issue %</span>
+                    <b id="k-off-inc-pct" class="text-2xl text-rose-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Registered Banks</span>
+                    <b id="k-off-assets-count" class="text-2xl text-slate-900">0</b>
+                  </div>
+                </div>
+              </div>
+              <span class="tag bg-rose-50 text-rose-700">Open Issue Qty: <b id="k-off-inc-active-qty">0</b></span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase font-bold text-slate-700 block">Open Channel Issues</span>
+                <span class="muted text-slate-500">Active un-closed channel cases</span>
+              </div>
+              <b id="k-off-inc-active-count" class="text-xl font-extrabold text-rose-600">0</b>
+            </div>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+              <span class="text-slate-500">Click card to inspect active channel issues</span>
+              <span class="text-indigo-600 font-semibold">View Issue List →</span>
+            </div>
+          </div>
+
+          <!-- Particular Exposure Card -->
+          <div class="kpi cursor-pointer hover:border-rose-400 hover:shadow-md transition border-l-4 border-l-sky-500" role="button" tabindex="0" onclick="showKpiDetail('incidents_particular')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showKpiDetail('incidents_particular')}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="muted uppercase font-bold tracking-wide">Particular Exposure (Advance Money / Loan / Saving)</p>
+                <div class="flex items-baseline gap-3 mt-2">
+                  <div>
+                    <span class="muted block">Cleared %</span>
+                    <b id="k-veh-assets-pct" class="text-2xl text-emerald-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Open Exposure %</span>
+                    <b id="k-veh-inc-pct" class="text-2xl text-rose-600">0%</b>
+                  </div>
+                  <div class="h-8 w-px bg-slate-200"></div>
+                  <div>
+                    <span class="muted block">Registered Particulars</span>
+                    <b id="k-veh-assets-count" class="text-2xl text-slate-900">0</b>
+                  </div>
+                </div>
+              </div>
+              <span class="tag bg-rose-50 text-rose-700">Open Qty: <b id="k-veh-inc-active-qty">0</b></span>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] uppercase font-bold text-slate-700 block">Open Particular Exposures</span>
+                <span class="muted text-slate-500">Active un-closed particular cases</span>
+              </div>
+              <b id="k-veh-inc-active-count" class="text-xl font-extrabold text-rose-600">0</b>
+            </div>
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-xs">
+              <span class="text-slate-500">Click card to inspect active particular exposures</span>
+              <span class="text-indigo-600 font-semibold">View Exposure List →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4: DEPARTMENT & PARTICULAR INCOME / EXPENSE ANALYTICS -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-emerald-100 text-emerald-800">Section 4</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Department & Particular Income / Expense Summary</h2>
+          </div>
+          <button onclick="showKpiDetail('ledger_all')" class="btn secondary text-xs">View Full Payment Ledger</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('ledger_all')">
+            <p class="muted uppercase font-bold">Active Depts & Particulars</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-fin-active-items" class="text-3xl text-slate-900">0</b>
+              <span class="muted">of <b id="k-fin-registered-items">0</b> registered</span>
+            </div>
+            <p class="muted mt-2">Departments & Particulars with entries</p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('ledger_all')">
+            <p class="muted uppercase font-bold">Total Income</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-fin-total-income" class="text-2xl sm:text-3xl text-emerald-600">0</b>
+            </div>
+            <p class="muted mt-2">Paid Income: <b id="k-fin-paid-income" class="text-emerald-700">0</b></p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('ledger_all')">
+            <p class="muted uppercase font-bold">Total Expense</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-fin-total-expense" class="text-2xl sm:text-3xl text-rose-600">0</b>
+            </div>
+            <p class="muted mt-2">Paid Expense: <b id="k-fin-paid-expense" class="text-rose-700">0</b></p>
+          </div>
+
+          <div class="kpi cursor-pointer hover:border-emerald-400 transition" onclick="showKpiDetail('ledger_all')">
+            <p class="muted uppercase font-bold">Net Balance (Income − Expense)</p>
+            <div class="flex items-baseline gap-2 mt-2">
+              <b id="k-fin-net-balance" class="text-2xl sm:text-3xl text-slate-900">0</b>
+            </div>
+            <p class="muted mt-2">Unpaid Amount: <b id="k-fin-unpaid-amount" class="text-amber-700">0</b></p>
+          </div>
+        </div>
+
+        <div class="panel space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Income vs. Expense by Department & Particular</h3>
+              <p class="muted mt-0.5">Displays Income and Expense amounts per registered Department & Particular in both chart and exact numbers</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Income</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> Expense</span>
+            </div>
+          </div>
+          <div class="h-80"><canvas id="financeByItemChart"></canvas></div>
+
+          <div class="border-t border-slate-100 pt-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700">Department & Particular Breakdown (Exact Numbers)</h4>
+              <span class="muted">Sorted by Total Volume</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="p-2.5">Department / Particular</th>
+                    <th class="p-2.5">Type</th>
+                    <th class="p-2.5 text-right">Entries</th>
+                    <th class="p-2.5 text-right">Income</th>
+                    <th class="p-2.5 text-right">Expense</th>
+                    <th class="p-2.5 text-right">Net Balance</th>
+                  </tr>
+                </thead>
+                <tbody id="finance-summary-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 5: KEY ACTION ITEMS & DELIVERABLES (BY STAFF) -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="section-badge bg-violet-100 text-violet-800">Section 5</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">Key Action Items & Deliverables Accountability</h2>
+          </div>
+          <span class="muted">Individual owner deliverable progress, overdue count & task completion %</span>
+        </div>
+
+        <div class="panel space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800">Staff Deliverables, Overdue & Completion Rate (%)</h3>
+              <p class="muted mt-0.5">Tracks assigned tasks, completed count, in-progress/pending count, overdue tasks, and completion % per team member</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <span class="tag bg-slate-100 text-slate-700">Total Tasks: <b id="ka-total-tasks">0</b></span>
+              <span class="tag bg-emerald-50 text-emerald-700">Completed: <b id="ka-done-tasks">0</b></span>
+              <span class="tag bg-rose-50 text-rose-700">Overdue: <b id="ka-overdue-tasks">0</b></span>
+              <span class="tag bg-indigo-50 text-indigo-700">Overall Completion: <b id="ka-overall-pct">0%</b></span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-700">
+                <tr>
+                  <th class="p-3">Assigned Staff</th>
+                  <th class="p-3 text-center">Assigned</th>
+                  <th class="p-3 text-center">Completed</th>
+                  <th class="p-3 text-center">In Progress / Pending</th>
+                  <th class="p-3 text-center">Overdue</th>
+                  <th class="p-3 w-44">Task Completion %</th>
+                  <th class="p-3">Key Deliverables & Status</th>
+                </tr>
+              </thead>
+              <tbody id="key-actions-staff-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUPPLEMENTARY CHARTS -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+        <div class="panel lg:col-span-5">
+          <h3 class="font-bold">Overall Task & Activity Status</h3>
+          <p class="muted mt-1">Completed, in progress, pending and overdue work</p>
+          <div class="h-60 mt-4"><canvas id="taskChart"></canvas></div>
+        </div>
+        <div class="panel lg:col-span-7">
+          <h3 class="font-bold">Departmental Exposures & Payment Entries</h3>
+          <p class="muted mt-1">Exposure issues and payment entries breakdown by Department</p>
+          <div class="h-60 mt-4"><canvas id="opsChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 2: OBJECTIVES & GOALS
+         ===================================================================== -->
+    <section id="view-objectives" class="hidden space-y-5">
+      <div class="panel flex flex-col md:flex-row justify-between gap-3">
+        <div>
+          <span class="tag bg-indigo-50 text-indigo-700">Auto-Synced with Tasks</span>
+          <h2 class="font-bold text-lg mt-2">Departmental Objectives & Strategic Goals</h2>
+          <p class="muted mt-1">Create measurable payment & finance objectives; link an Objective Task to track execution progress.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-50 rounded-xl p-3"><span class="muted block">Total</span><b id="obj-total">0</b></div>
+          <div class="bg-emerald-50 rounded-xl p-3"><span class="muted block">Completed</span><b id="obj-done">0</b></div>
+          <div class="bg-amber-50 rounded-xl p-3"><span class="muted block">Active</span><b id="obj-active">0</b></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="obj-form" onsubmit="saveObjective(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold" id="obj-heading">Add Department Objective</h3>
+          <input type="hidden" id="obj-id" />
+          <label class="block muted">Objective ID *</label>
+          <input id="obj-code" class="field" required placeholder="PAY-OBJ-01" />
+          <label class="block muted">Objective / Goal *</label>
+          <input id="obj-title" class="field" required placeholder="Improve payment settlement turnaround" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Start Date</label><input id="obj-start" type="date" class="field" required /></div>
+            <div><label class="muted">Target Date</label><input id="obj-end" type="date" class="field" required /></div>
+          </div>
+          <label class="muted">Priority</label>
+          <select id="obj-priority" class="field"><option>High</option><option selected>Medium</option><option>Low</option></select>
+          <button class="btn primary w-full">Save Objective</button>
+          <button type="button" onclick="resetObjective()" class="btn secondary w-full">Clear</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">Objectives Register</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">ID / Objective</th><th class="p-3">Linked Task</th><th class="p-3">Progress</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="obj-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 3: DATA ENTRY & OPERATIONS
+         ===================================================================== -->
+    <section id="view-entry" class="hidden space-y-5">
+      <div class="panel flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="font-bold text-lg">Payment Department Data Entry Center</h2>
+          <p class="muted mt-1">Unified payment entry with Department & Particular quick registration, inline Unpaid-to-Paid settlement, and Bank Account Register.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportCSV()" class="btn secondary">Export CSV</button>
+          <button onclick="backupJSON()" class="btn secondary">Backup JSON</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-xl w-fit" id="entry-tabs">
+        <button class="entrytab btn primary" onclick="showEntry('ledger')">Payment & Financial Entry</button>
+        <button class="entrytab btn secondary" onclick="showEntry('banks')">Bank Account Register</button>
+        <button class="entrytab btn secondary" onclick="showEntry('tasks')">Tasks & Projects</button>
+        <button class="entrytab btn secondary" onclick="showEntry('attendance')">Attendance & Duty Roster</button>
+        <button class="entrytab btn secondary" onclick="showEntry('incidents')">Holds & Particular Exposure</button>
+        <button class="entrytab btn secondary" onclick="showEntry('approvals')">MD Approvals</button>
+      </div>
+
+      <!-- ENTRY 1: UNIFIED PAYMENT & FINANCIAL ENTRY (SINGLE UNIFIED ENTRY) -->
+      <div id="entry-ledger" class="entrypanel space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="ledger-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'ledger')">
+            <h3 class="font-bold" id="ledger-form-heading">Unified Payment & Financial Entry</h3>
+            <input type="hidden" id="ledger-id" />
+
+            <!-- 1. Recipient Name -->
+            <div>
+              <label class="muted">Recipient Name *</label>
+              <input id="led-recipient" class="field" required placeholder="Enter recipient / staff / vendor name" />
+            </div>
+
+            <!-- 2. Department + Quick Register -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="muted">Department *</label>
+                <button type="button" onclick="toggleQuickReg('quick-dept-box')" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Quick Register Dept</button>
+              </div>
+              <select id="led-dept" class="field" required></select>
+              <div id="quick-dept-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
+                <div class="flex gap-1.5">
+                  <input id="quick-dept-input" class="field" placeholder="New Department name" />
+                  <button type="button" onclick="quickRegisterDept()" class="btn primary whitespace-nowrap">Add</button>
+                </div>
+                <div id="quick-dept-tags" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- 3. Particular Type + Quick Register -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="muted">Particular Type *</label>
+                <button type="button" onclick="toggleQuickReg('quick-part-box')" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Quick Register Particular</button>
+              </div>
+              <select id="led-particular" class="field" required></select>
+              <div id="quick-part-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
+                <div class="flex gap-1.5">
+                  <input id="quick-part-input" class="field" placeholder="e.g. Advance Money, Loan, Saving Money" />
+                  <button type="button" onclick="quickRegisterParticular()" class="btn primary whitespace-nowrap">Add</button>
+                </div>
+                <div id="quick-part-tags" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- 4. Amount & 5. Category (Only Income and Expense) -->
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="muted">Amount *</label>
+                <input id="led-amount" type="number" min="0" step="any" class="field" required placeholder="0" />
+              </div>
+              <div>
+                <label class="muted">Category *</label>
+                <select id="led-category" class="field" required>
+                  <option value="Expense">Expense</option>
+                  <option value="Income">Income</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 6. Date -->
+            <div>
+              <label class="muted">Date *</label>
+              <input id="led-date" type="date" class="field" required />
+            </div>
+
+            <div>
+              <label class="muted">Remarks / Notes</label>
+              <textarea id="led-notes" class="field" rows="2" placeholder="Optional remarks"></textarea>
+            </div>
+
+            <button class="btn primary w-full">Save Entry</button>
+            <button type="button" onclick="resetLedgerForm()" class="btn secondary w-full">Clear</button>
+          </form>
+
+          <!-- Data Lines Table: Direct row-by-row Unpaid -> Paid with Actual Date, Cash/Bank, Bank Channel -->
+          <div class="panel lg:col-span-8">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+              <div>
+                <h3 class="font-bold">Payment & Financial Entries (<span id="ledger-count">0</span>)</h3>
+                <p class="muted">Auto-created as <b>Unpaid</b>. Toggle <b>Paid</b> on any row to enter Actual Date, Cash/Bank & Bank Channel.</p>
+              </div>
+              <input id="ledger-search" oninput="renderLedgerTable()" class="field max-w-xs" placeholder="Search recipient, dept, particular" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50">
+                  <tr>
+                    <th class="p-2.5">Entry / Recipient</th>
+                    <th class="p-2.5">Dept / Particular</th>
+                    <th class="p-2.5 text-right">Amount / Cat</th>
+                    <th class="p-2.5">Status & Paid Settlement</th>
+                    <th class="p-2.5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 2: BANK ACCOUNT REGISTER (COMPANY NAME + SUB-ACCOUNTS) -->
+      <div id="entry-banks" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="bank-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveBankAccount(event)">
+          <h3 class="font-bold" id="bank-form-heading">Register Bank Account</h3>
+          <input type="hidden" id="bank-id" />
+
+          <div>
+            <label class="muted">Company Name *</label>
+            <input id="bank-company" class="field" required placeholder="e.g. Shine Trading Co., Ltd." />
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="muted">Bank / Account Sub-Name *</label>
+              <button type="button" onclick="toggleQuickBankSubName()" class="text-[11px] font-semibold text-indigo-600 hover:underline">+ Quick Register Sub-Name</button>
+            </div>
+            <input id="bank-subname" class="field" required list="bank-subname-presets" placeholder="e.g. KBZ Pay, KBZ Bank - Special, KBZ - Normal" />
+            <datalist id="bank-subname-presets"></datalist>
+            <div id="quick-bank-sub-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
+              <div class="flex gap-1.5">
+                <input id="quick-bank-sub-input" class="field" placeholder="New Sub-Name (e.g. AYA Pay, KBZ - Special)" />
+                <button type="button" onclick="quickRegisterBankSubName()" class="btn primary whitespace-nowrap">Add</button>
+              </div>
+              <div id="quick-bank-sub-tags" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <p class="muted mt-1">Click a registered tag to select or add custom sub-names like KBZ Pay, KBZ Bank - Special, KBZ - Normal.</p>
+          </div>
+
+          <div>
+            <label class="muted">Account Number / Ref</label>
+            <input id="bank-accno" class="field" placeholder="Optional account number" />
+          </div>
+
+          <div>
+            <label class="muted">Notes</label>
+            <textarea id="bank-notes" class="field" rows="2" placeholder="Optional remarks"></textarea>
+          </div>
+
+          <button class="btn primary w-full">Save Bank Account</button>
+          <button type="button" onclick="resetBankForm()" class="btn secondary w-full">Clear</button>
+        </form>
+
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">Registered Company Bank Accounts (<span id="bank-count">0</span>)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="p-3">Company Name</th>
+                  <th class="p-3">Account Sub-Name</th>
+                  <th class="p-3">Account No.</th>
+                  <th class="p-3">Notes</th>
+                  <th class="p-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bank-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 3: TASKS -->
+      <div id="entry-tasks" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="task-form" onsubmit="saveTask(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold" id="task-heading">Add New Task / Activity</h3>
+          <input type="hidden" id="task-id" />
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Task ID *</label><input id="task-code" class="field" required placeholder="PAY-001" /></div>
+            <div><label class="muted">Task Type *</label><select id="task-type" class="field" required onchange="updateTaskType()"><option value="Routine Task">Routine Task</option><option value="Objective Task">Objective Task</option></select></div>
+          </div>
+          <div id="routine-task-wrap">
+            <label class="muted">Task / Deliverable *</label>
+            <input id="task-title" class="field" placeholder="e.g. Daily payment reconciliation" />
+          </div>
+          <div id="objective-task-wrap" class="hidden space-y-2">
+            <label class="muted">Objective & Goal *</label>
+            <select id="task-objective" class="field" onchange="handleObjectiveSelectChange()"><option value="">Select an existing objective (or enter custom below)</option></select>
+            <input id="task-objective-title" class="field" placeholder="Enter Objective Task / Goal title (e.g. Automate monthly bank reconciliation)" />
+            <p class="muted mt-1">Select a registered objective or type a custom Objective Task title directly to show on Executive Summary immediately.</p>
+          </div>
+          <label class="muted">Assigned Member *</label>
+          <select id="task-owner" class="field" required><option value="">Select a team member</option></select>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Activity Date</label><input id="task-date" type="date" class="field" required /></div>
+            <div><label class="muted">Due Date</label><input id="task-due" type="date" class="field" required onchange="updateOverdueDays()" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="muted">Status</label><select id="task-status" class="field" onchange="updateTaskProgressControls()"><option>In Progress</option><option>Pending</option><option>Completed</option><option>Overdue</option></select></div>
+            <div><label class="muted">Priority</label><select id="task-priority" class="field"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+          </div>
+          <label class="muted">Progress (%)</label>
+          <input id="task-progress" type="number" min="0" max="100" step="1" value="50" class="field" oninput="document.getElementById('progress-label').textContent=(this.value||0)+'%'" />
+          <b id="progress-label" class="text-xs text-indigo-700">50%</b>
+          <div id="progress-help" class="muted">In Progress: enter any percentage from 1% to 99%.</div>
+          <div id="overdue-days-wrap" class="hidden">
+            <label class="muted">Days Overdue</label>
+            <input id="task-overdue-days" type="number" min="0" step="1" class="field" value="0" />
+          </div>
+          <label class="muted">Notes</label>
+          <textarea id="task-notes" class="field" rows="2"></textarea>
+          <button class="btn primary w-full">Save Task</button>
+          <button type="button" onclick="resetTask()" class="btn secondary w-full">Clear</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <div class="flex flex-wrap justify-between gap-2 mb-3">
+            <h3 class="font-bold">Task Register (<span id="task-count">0</span>)</h3>
+            <input id="task-search" oninput="renderTasks()" class="field max-w-xs" placeholder="Search task or owner" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Task / Category</th><th class="p-3">Owner</th><th class="p-3">Due</th><th class="p-3">Progress</th><th class="p-3">Status</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="task-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 4: ATTENDANCE -->
+      <div id="entry-attendance" class="entrypanel hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="attendance-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'attendance')">
+            <h3 class="font-bold">Record Leave, Absent or Late</h3>
+            <input type="hidden" id="attendance-id" />
+            <label class="muted">Staff Name *</label>
+            <select id="att-name" class="field" required><option value="">Select Staff Member</option></select>
+            <label class="muted">Record Type *</label>
+            <select id="att-record-type" class="field" required onchange="toggleAttendanceCategory()">
+              <option value="Late">Late</option>
+              <option value="Leave">Leave</option>
+              <option value="Unpaid Leave">Unpaid Leave</option>
+              <option value="Absent">Absent</option>
+            </select>
+            <div id="att-category-wrap" class="space-y-2">
+              <label class="muted">Leave Category *</label>
+              <select id="att-category" class="field"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">From Date *</label><input id="att-from" type="date" class="field" required /></div>
+              <div><label class="muted">To Date *</label><input id="att-to" type="date" class="field" required /></div>
+            </div>
+            <label class="muted">Duration (Days / Times) *</label>
+            <input id="att-duration" type="number" min="0.5" step="0.5" class="field" required placeholder="e.g. 1, 2, 0.5" />
+            <label class="muted">Remarks</label>
+            <textarea id="att-notes" class="field"></textarea>
+            <button class="btn primary w-full">Save Record</button>
+            <button type="button" onclick="resetAttendanceForm()" class="btn secondary w-full">Clear</button>
+          </form>
+
+          <div class="panel lg:col-span-8">
+            <h3 class="font-bold mb-3">Leave, Absent & Late History</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50"><tr><th class="p-3">Staff</th><th class="p-3">Type / Category</th><th class="p-3">Dates</th><th class="p-3">Duration</th><th class="p-3">Remarks</th><th class="p-3">Action</th></tr></thead>
+                <tbody id="attendance-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="font-bold">⚙️ Leave Category Configurator</h3>
+              <p class="muted">Configure Leave categories for Leave records and Section 2 breakdown.</p>
+            </div>
+            <div class="flex gap-2 w-full sm:w-auto">
+              <input id="new-leave-category" class="field sm:w-64" placeholder="e.g. Compassionate Leave" />
+              <button type="button" onclick="addLeaveCategory()" class="btn primary whitespace-nowrap">Add Leave Category</button>
+            </div>
+          </div>
+          <div>
+            <p class="muted font-semibold mb-2">Active Categories</p>
+            <div id="leave-category-list" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 5: HOLDS & PARTICULAR EXPOSURE -->
+      <div id="entry-incidents" class="entrypanel hidden space-y-5">
+        <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-xl w-fit">
+          <button type="button" id="subtab-inc-channel" class="btn primary" onclick="switchIncidentSubTab('Channel')">Channel Holds & Issues</button>
+          <button type="button" id="subtab-inc-particular" class="btn secondary" onclick="switchIncidentSubTab('Particular')">Particular Exposure (Advance / Loan / Saving)</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form id="incidents-form" class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'incidents')">
+            <h3 class="font-bold" id="inc-form-heading">Channel Hold / Issue Report</h3>
+            <input type="hidden" id="incidents-id" />
+            <input type="hidden" id="inc-sub-type" value="Channel" />
+            <label class="muted">Issue / Exposure Title *</label>
+            <input id="inc-title" class="field" required placeholder="e.g. Pending Settlement / Advance Money Balance" />
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">Date *</label><input id="inc-date" type="date" class="field" required /></div>
+              <div><label class="muted">Severity</label><select id="inc-severity" class="field"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            </div>
+
+            <div id="inc-channel-wrap" class="space-y-1">
+              <label class="muted">Bank / Payment Channel *</label>
+              <select id="inc-channel-select" class="field"></select>
+            </div>
+            <div id="inc-particular-wrap" class="hidden space-y-1">
+              <label class="muted">Particular Type *</label>
+              <select id="inc-particular-select" class="field"></select>
+            </div>
+
+            <div id="inc-dept-wrap" class="space-y-1">
+              <label class="muted">Department *</label>
+              <select id="inc-department" class="field"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="muted">Case / Item Qty *</label><input id="inc-qty" type="number" min="1" step="1" class="field" value="1" required /></div>
+              <div><label class="muted">Staff / Owner</label><input id="inc-owner" class="field" placeholder="Staff / Handler name" /></div>
+            </div>
+
+            <label class="muted">Resolution / Notes</label>
+            <textarea id="inc-notes" class="field" rows="2"></textarea>
+            <button class="btn primary w-full">Save Exposure Record</button>
+            <button type="button" onclick="resetIncidentForm()" class="btn secondary w-full">Clear</button>
+          </form>
+
+          <div class="panel lg:col-span-8 space-y-6">
+            <div>
+              <h3 class="font-bold mb-3">Channel Holds & Issues (<span id="channel-inc-count">0</span> entries · Open Qty: <span id="channel-inc-active-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th class="p-2.5">Date / Title</th>
+                      <th class="p-2.5">Channel / Dept</th>
+                      <th class="p-2.5">Qty</th>
+                      <th class="p-2.5">Status</th>
+                      <th class="p-2.5 text-center">Closed</th>
+                      <th class="p-2.5">Actual Cost</th>
+                      <th class="p-2.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incidents-channel-table"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="border-t pt-5">
+              <h3 class="font-bold mb-3">Particular Exposure Register (<span id="particular-inc-count">0</span> entries · Open Qty: <span id="particular-inc-active-qty">0</span>)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th class="p-2.5">Date / Title</th>
+                      <th class="p-2.5">Particular / Dept</th>
+                      <th class="p-2.5">Qty</th>
+                      <th class="p-2.5">Status</th>
+                      <th class="p-2.5 text-center">Closed</th>
+                      <th class="p-2.5">Actual Cost</th>
+                      <th class="p-2.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incidents-particular-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY 6: MD APPROVALS -->
+      <div id="entry-approvals" class="entrypanel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form class="panel lg:col-span-4 space-y-3" onsubmit="saveRecord(event,'approvals')">
+          <h3 class="font-bold">MD Decision / Approval Log</h3>
+          <input type="hidden" id="approvals-id" />
+          <label class="muted">Request / Decision *</label>
+          <input id="ap-title" class="field" required />
+          <label class="muted">Category</label>
+          <select id="ap-category" class="field"><option>Payment Settlement</option><option>Advance Money</option><option>Loan / Saving</option><option>Expense Approval</option><option>Bank Transfer</option><option>Other</option></select>
+          <div class="space-y-2">
+            <label class="muted">Department / Requester *</label>
+            <select id="ap-owner" class="field" required></select>
+          </div>
+          <label class="muted">Date</label>
+          <input id="ap-date" type="date" class="field" />
+          <label class="muted">Decision Status</label>
+          <select id="ap-status" class="field"><option>Pending</option><option>Approved</option><option>Rejected</option><option>Completed</option></select>
+          <label class="muted">Remarks</label>
+          <textarea id="ap-notes" class="field"></textarea>
+          <button class="btn primary w-full">Save Approval</button>
+        </form>
+        <div class="panel lg:col-span-8">
+          <h3 class="font-bold mb-3">MD Decisions & Approvals Register</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50"><tr><th class="p-3">Request / Category</th><th class="p-3">Requester</th><th class="p-3">Date</th><th class="p-3">Decision</th><th class="p-3">Actions</th></tr></thead>
+              <tbody id="approvals-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TAB 4: TEAM PROFILES & WORKLOAD
+         ===================================================================== -->
+    <section id="view-team" class="hidden space-y-5">
+      <div class="panel flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="font-bold text-lg">Payment Department Team Profiles</h2>
+          <p class="muted mt-1">Staff roles, responsibilities, task ownership and department headcount for attendance %.</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form id="member-form" onsubmit="saveMember(event)" class="panel lg:col-span-4 space-y-3">
+          <h3 class="font-bold">Team Member Profile</h3>
+          <input type="hidden" id="member-id" />
+          <label class="muted">Full Name *</label>
+          <input id="member-name" class="field" required />
+          <label class="muted">Position / Role</label>
+          <input id="member-role" class="field" placeholder="Payment Officer / Cashier / Treasury" />
+          <label class="muted">Main Responsibility</label>
+          <textarea id="member-resp" class="field"></textarea>
+          <button class="btn primary w-full">Save Member</button>
+        </form>
+        <div id="team-grid" class="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 content-start"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl text-xs shadow-xl hidden"></div>
+
+  <!-- Executive Detail / Damage Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/60 p-3 sm:p-6 flex items-center justify-center" onclick="if(event.target===this)closeKpiDetail()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[88vh] overflow-hidden flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b bg-slate-50">
+        <div>
+          <h2 id="detail-title" class="font-bold text-lg text-slate-900">Details</h2>
+          <p id="detail-subtitle" class="muted mt-0.5">Executive Summary details</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="detail-modal-tabs" class="hidden flex gap-1.5 bg-slate-200/80 p-1 rounded-lg"></div>
+          <button onclick="closeKpiDetail()" class="btn secondary" aria-label="Close details">✕ Close</button>
+        </div>
+      </div>
+      <div id="detail-content" class="p-4 sm:p-5 overflow-auto"></div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Confirmation / Notice Modal -->
+  <div id="custom-dialog" class="hidden fixed inset-0 z-[70] bg-slate-950/60 p-4 flex items-center justify-center" onclick="if(event.target===this)closeCustomDialog()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="dialog-icon-wrap" class="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="dialog-title" class="font-bold text-base text-slate-900">Notice</h3>
+          <p id="dialog-message" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button id="dialog-cancel-btn" type="button" onclick="closeCustomDialog()" class="btn secondary">Cancel</button>
+        <button id="dialog-confirm-btn" type="button" class="btn primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const today = () => new Date().toISOString().slice(0, 10);
+
+    const DEFAULT_LEAVE_CATEGORIES = ['Casual Leave', 'Medical Leave', 'Annual Leave', 'Unpaid Leave'];
+    const DEFAULT_DEPARTMENTS = [
+      'Shine Trading',
+      'Contractor Payment',
+      'Sale Team',
+      'Logistic',
+      'GMPM',
+      'Office Expense',
+      'P Payment',
+      'CM / MD Expense',
+      'Hotel'
+    ];
+    const DEFAULT_PARTICULARS = [
+      'Advance Money',
+      'Loan',
+      'Saving Money',
+      'Home Loan',
+      'Advance Salary'
+    ];
+    const DEFAULT_BANK_ACCOUNTS = [
+      { id: 'b-kbz-pay', company: 'Default Company', subName: 'KBZ Pay', accNo: '', notes: 'Mobile wallet' },
+      { id: 'b-kbz-special', company: 'Default Company', subName: 'KBZ Bank - Special', accNo: '', notes: 'Special bank account' },
+      { id: 'b-kbz-normal', company: 'Default Company', subName: 'KBZ - Normal', accNo: '', notes: 'Normal bank account' }
+    ];
+    const DEFAULT_BANK_SUBNAMES = [
+      'KBZ Pay',
+      'KBZ Bank - Special',
+      'KBZ - Normal',
+      'AYA Bank - Special',
+      'AYA - Normal',
+      'CB Bank - Special',
+      'CB - Normal',
+      'UAB Bank'
+    ];
+
+    const blank = () => ({
+      ledger: [],
+      bankAccounts: JSON.parse(JSON.stringify(DEFAULT_BANK_ACCOUNTS)),
+      bankSubNames: [...DEFAULT_BANK_SUBNAMES],
+      departments: [...DEFAULT_DEPARTMENTS],
+      particulars: [...DEFAULT_PARTICULARS],
+      tasks: [],
+      objectives: [],
+      attendance: [],
+      incidents: [],
+      approvals: [],
+      members: [],
+      leaveCategories: [...DEFAULT_LEAVE_CATEGORIES]
+    });
+
+    let data = load();
+    let charts = {};
+
+    function load() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('paymentDeptDashboard_v1') || '{}');
+        const d = { ...blank(), ...(raw && typeof raw === 'object' ? raw : {}) };
+        d.ledger = Array.isArray(d.ledger) ? d.ledger.map(x => ({
+          ...x,
+          recipient: x.recipient || '',
+          department: x.department || '',
+          particular: x.particular || '',
+          amount: Number(x.amount) || 0,
+          category: x.category === 'Income' ? 'Income' : 'Expense',
+          date: x.date || today(),
+          isPaid: Boolean(x.isPaid || x.status === 'Paid'),
+          status: (x.isPaid || x.status === 'Paid') ? 'Paid' : 'Unpaid',
+          actualDate: x.actualDate || '',
+          paymentMethod: x.paymentMethod || '', // 'Cash' or 'Bank'
+          bankAccountId: x.bankAccountId || '',
+          notes: x.notes || ''
+        })) : [];
+        d.bankAccounts = Array.isArray(d.bankAccounts) ? d.bankAccounts : JSON.parse(JSON.stringify(DEFAULT_BANK_ACCOUNTS));
+        d.bankSubNames = Array.isArray(d.bankSubNames) && d.bankSubNames.length ? d.bankSubNames : [...DEFAULT_BANK_SUBNAMES];
+        d.departments = Array.isArray(d.departments) ? d.departments : [...DEFAULT_DEPARTMENTS];
+        d.particulars = Array.isArray(d.particulars) ? d.particulars : [...DEFAULT_PARTICULARS];
+        d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+        d.objectives = Array.isArray(d.objectives) ? d.objectives : [];
+        d.attendance = Array.isArray(d.attendance) ? d.attendance.map(a => ({
+          ...a,
+          recordType: a.recordType === 'Leave / Unpaid Leave' ? 'Leave' : (a.recordType || a.status),
+          status: a.recordType === 'Leave / Unpaid Leave' ? 'Leave' : (a.recordType || a.status),
+          duration: Number(a.duration ?? 1) || 1
+        })) : [];
+        d.incidents = Array.isArray(d.incidents) ? d.incidents.map(x => ({
+          ...x,
+          subType: x.subType === 'Particular' ? 'Particular' : 'Channel',
+          qty: Math.max(1, Number(x.qty ?? 1) || 1),
+          department: x.department || '',
+          estimateCost: Number(x.estimateCost) || 0,
+          actualCost: (x.actualCost !== undefined && x.actualCost !== '' && x.actualCost !== null && Number.isFinite(Number(x.actualCost))) ? Number(x.actualCost) : null,
+          isClosed: Boolean(x.isClosed || x.status === 'Closed' || x.status === 'Resolved'),
+          status: (x.isClosed || x.status === 'Closed' || x.status === 'Resolved') ? 'Closed' : 'Issue'
+        })) : [];
+        d.approvals = Array.isArray(d.approvals) ? d.approvals : [];
+        d.members = Array.isArray(d.members) ? d.members : [];
+        d.leaveCategories = Array.isArray(d.leaveCategories) ? d.leaveCategories : [...DEFAULT_LEAVE_CATEGORIES];
+        return d;
+      } catch (e) {
+        return blank();
+      }
+    }
+
+    function persist() {
+      try {
+        localStorage.setItem('paymentDeptDashboard_v1', JSON.stringify(data));
+      } catch (e) {}
+      updateStorage();
+      render();
+    }
+
+    function updateStorage() {
+      try {
+        const n = new Blob([JSON.stringify(data)]).size;
+        setText('storage', (n / 1024).toFixed(1) + ' KB');
+      } catch (e) {
+        setText('storage', '0 KB');
+      }
+    }
+
+    function toast(s) {
+      const e = document.getElementById('toast');
+      if (!e) return;
+      e.textContent = s;
+      e.classList.remove('hidden');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => e.classList.add('hidden'), 2400);
+    }
+
+    function esc(s = '') {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function setText(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    }
+
+    function val(id) {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    }
+
+    function setval(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.value = v ?? '';
+    }
+
+    function uid() {
+      return 'r' + Date.now() + Math.random().toString(16).slice(2, 6);
+    }
+
+    /* Non-blocking Dialog Helpers */
+    function showNotice(msg, title = 'Notice') {
+      setText('dialog-title', title);
+      setText('dialog-message', msg);
+      document.getElementById('dialog-cancel-btn').classList.add('hidden');
+      const btn = document.getElementById('dialog-confirm-btn');
+      btn.textContent = 'OK';
+      btn.className = 'btn primary';
+      btn.onclick = () => closeCustomDialog();
+      document.getElementById('custom-dialog').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function showConfirm(msg, onConfirm, title = 'Confirm Action', danger = true) {
+      setText('dialog-title', title);
+      setText('dialog-message', msg);
+      document.getElementById('dialog-cancel-btn').classList.remove('hidden');
+      const btn = document.getElementById('dialog-confirm-btn');
+      btn.textContent = 'Confirm';
+      btn.className = danger ? 'btn bg-rose-600 hover:bg-rose-700 text-white' : 'btn primary';
+      btn.onclick = () => {
+        closeCustomDialog();
+        onConfirm();
+      };
+      document.getElementById('custom-dialog').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCustomDialog() {
+      document.getElementById('custom-dialog').classList.add('hidden');
+    }
+
+    function openConfirmModal(action) {
+      if (action === 'resetAll') {
+        showConfirm(
+          'အတည်ပြုပါ — Payment Department Dashboard ထဲမှ သိမ်းထားသော Data အားလုံးကို ဖျက်ပြီး မူလ Register အခြေအနေသို့ ပြန်လည်စတင်မှာ ဖြစ်ပါသည်။ ဆက်လုပ်မလား?',
+          () => {
+            localStorage.removeItem('paymentDeptDashboard_v1');
+            data = blank();
+            resetLedgerForm();
+            resetBankForm();
+            resetTask();
+            resetObjective();
+            resetAttendanceForm();
+            resetIncidentForm();
+            const memForm = document.getElementById('member-form');
+            if (memForm) memForm.reset();
+            setval('member-id', '');
+            populateTaskOwners();
+            populateObjectiveOptions();
+            closeKpiDetail();
+            setval('preset', 'ALL');
+            setval('from', '');
+            setval('to', '');
+            setText('period-label', 'All Reporting Dates');
+            persist();
+            toast('All data reset cleanly');
+          },
+          'Reset All Data',
+          true
+        );
+      }
+    }
+
+    /* Navigation & Date Range */
+    function switchTab(t) {
+      ['executive', 'objectives', 'entry', 'team'].forEach(x => {
+        const el = document.getElementById('view-' + x);
+        if (el) el.classList.toggle('hidden', x !== t);
+      });
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+      if (t === 'entry') showEntry('ledger');
+      render();
+    }
+
+    function togglePresentationMode() {
+      document.body.classList.toggle('presentation-mode');
+    }
+
+    function showEntry(t) {
+      document.querySelectorAll('.entrypanel').forEach(e => e.classList.add('hidden'));
+      const target = document.getElementById('entry-' + t);
+      if (target) target.classList.remove('hidden');
+      document.querySelectorAll('.entrytab').forEach(b => {
+        b.classList.remove('primary');
+        b.classList.add('secondary');
+      });
+      const btn = [...document.querySelectorAll('.entrytab')].find(b => (b.getAttribute('onclick') || '').includes("'" + t + "'"));
+      if (btn) {
+        btn.classList.add('primary');
+        btn.classList.remove('secondary');
+      }
+    }
+
+    function applyPreset() {
+      const p = val('preset') || 'ALL';
+      const now = new Date();
+      let f = '';
+      let t = today();
+      if (p === 'MONTH') {
+        f = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+      } else if (p === '30') {
+        const d = new Date();
+        d.setDate(d.getDate() - 29);
+        f = d.toISOString().slice(0, 10);
+      }
+      setval('from', f);
+      setval('to', p === 'ALL' ? '' : t);
+      setText('period-label', p === 'ALL' ? 'All Reporting Dates' : p === 'MONTH' ? 'This Month' : p === '30' ? 'Last 30 Days' : 'Custom Range');
+      render();
+    }
+
+    function customDates() {
+      setval('preset', 'CUSTOM');
+      const f = val('from');
+      const t = val('to');
+      setText('period-label', (f || t) ? `${f || 'Start'} → ${t || 'Present'}` : 'Custom Range');
+      render();
+    }
+
+    function inRange(d) {
+      const f = val('from');
+      const t = val('to');
+      return (!f || !d || d >= f) && (!t || !d || d <= t);
+    }
+
+    function filtered(k) {
+      return (data[k] || []).filter(x => inRange(x.date || x.due || x.start || x.target || x.from));
+    }
+
+    function getReportingDaysCount() {
+      const f = val('from');
+      const t = val('to');
+      if (f && t && t >= f) {
+        const d1 = new Date(f + 'T00:00:00');
+        const d2 = new Date(t + 'T00:00:00');
+        return Math.max(1, Math.floor((d2 - d1) / 86400000) + 1);
+      }
+      const attDates = filtered('attendance').map(a => a.from || a.date).filter(Boolean).sort();
+      if (attDates.length >= 2) {
+        const d1 = new Date(attDates[0] + 'T00:00:00');
+        const d2 = new Date(attDates[attDates.length - 1] + 'T00:00:00');
+        return Math.max(1, Math.floor((d2 - d1) / 86400000) + 1);
+      }
+      return 30;
+    }
+
+    /* Quick Register for Department & Particular */
+    function toggleQuickReg(boxId) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      box.classList.toggle('hidden');
+      renderQuickRegTags();
+    }
+
+    function quickRegisterDept() {
+      const input = document.getElementById('quick-dept-input');
+      const name = (input?.value || '').trim();
+      if (!name) { showNotice('Please enter a Department name.'); return; }
+      if (!data.departments.some(d => d.toLowerCase() === name.toLowerCase())) {
+        data.departments.push(name);
+      }
+      input.value = '';
+      setval('led-dept', name);
+      persist();
+      toast('Department registered: ' + name);
+    }
+
+    function quickRegisterParticular() {
+      const input = document.getElementById('quick-part-input');
+      const name = (input?.value || '').trim();
+      if (!name) { showNotice('Please enter a Particular Type.'); return; }
+      if (!data.particulars.some(p => p.toLowerCase() === name.toLowerCase())) {
+        data.particulars.push(name);
+      }
+      input.value = '';
+      setval('led-particular', name);
+      persist();
+      toast('Particular registered: ' + name);
+    }
+
+    function removeDeptOption(idx) {
+      const removed = data.departments[idx];
+      data.departments.splice(idx, 1);
+      if (val('led-dept') === removed) setval('led-dept', data.departments[0] || '');
+      persist();
+      toast('Department removed');
+    }
+
+    function removeParticularOption(idx) {
+      const removed = data.particulars[idx];
+      data.particulars.splice(idx, 1);
+      if (val('led-particular') === removed) setval('led-particular', data.particulars[0] || '');
+      persist();
+      toast('Particular removed');
+    }
+
+    function renderQuickRegTags() {
+      const dTags = document.getElementById('quick-dept-tags');
+      if (dTags) {
+        dTags.innerHTML = (data.departments || []).map((d, i) => `
+          <span class="tag bg-white text-slate-700 border border-slate-200">
+            ${esc(d)} <button type="button" onclick="removeDeptOption(${i})" class="text-rose-600 font-bold ml-1">×</button>
+          </span>
+        `).join('');
+      }
+      const pTags = document.getElementById('quick-part-tags');
+      if (pTags) {
+        pTags.innerHTML = (data.particulars || []).map((p, i) => `
+          <span class="tag bg-white text-slate-700 border border-slate-200">
+            ${esc(p)} <button type="button" onclick="removeParticularOption(${i})" class="text-rose-600 font-bold ml-1">×</button>
+          </span>
+        `).join('');
+      }
+    }
+
+    function populateLedgerDropdowns(selectedDept = '', selectedPart = '') {
+      const deptSel = document.getElementById('led-dept');
+      if (deptSel) {
+        const cur = selectedDept || deptSel.value;
+        deptSel.innerHTML = '<option value="">Select Department</option>' + (data.departments || []).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        if (cur && (data.departments || []).includes(cur)) deptSel.value = cur;
+      }
+
+      const partSel = document.getElementById('led-particular');
+      if (partSel) {
+        const cur = selectedPart || partSel.value;
+        partSel.innerHTML = '<option value="">Select Particular Type</option>' + (data.particulars || []).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        if (cur && (data.particulars || []).includes(cur)) partSel.value = cur;
+      }
+
+      const incDept = document.getElementById('inc-department');
+      if (incDept) {
+        const cur = incDept.value;
+        incDept.innerHTML = '<option value="">Select Department</option>' + (data.departments || []).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        if (cur && (data.departments || []).includes(cur)) incDept.value = cur;
+      }
+
+      const incPart = document.getElementById('inc-particular-select');
+      if (incPart) {
+        const cur = incPart.value;
+        incPart.innerHTML = '<option value="">Select Particular Type</option>' + (data.particulars || []).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        if (cur && (data.particulars || []).includes(cur)) incPart.value = cur;
+      }
+
+      const incChan = document.getElementById('inc-channel-select');
+      if (incChan) {
+        const cur = incChan.value;
+        incChan.innerHTML = '<option value="">Select Bank / Channel</option>' + (data.bankAccounts || []).map(b => {
+          const label = `${b.company ? b.company + ' — ' : ''}${b.subName}`;
+          return `<option value="${esc(label)}">${esc(label)}</option>`;
+        }).join('');
+        if (cur) incChan.value = cur;
+      }
+
+      const apOwner = document.getElementById('ap-owner');
+      if (apOwner) {
+        const cur = apOwner.value;
+        const opts = [...new Set([...(data.departments || []), ...(data.members || []).map(m => m.name)])];
+        apOwner.innerHTML = '<option value="">Select Department / Requester</option>' + opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+        if (cur && opts.includes(cur)) apOwner.value = cur;
+      }
+
+      renderQuickRegTags();
+    }
+
+    function resetLedgerForm() {
+      const f = document.getElementById('ledger-form');
+      if (f) f.reset();
+      setval('ledger-id', '');
+      setval('led-date', today());
+      setval('led-category', 'Expense');
+      setText('ledger-form-heading', 'Unified Payment & Financial Entry');
+      populateLedgerDropdowns();
+    }
+
+    /* Unified Record Save Handler for Ledger, Attendance, Incidents & Approvals */
+    function saveRecord(e, kind) {
+      e.preventDefault();
+      try {
+        if (kind === 'ledger') {
+          const id = val('ledger-id');
+          const recipient = val('led-recipient');
+          const department = val('led-dept');
+          const particular = val('led-particular');
+          const amount = Number(val('led-amount'));
+          const category = val('led-category') === 'Income' ? 'Income' : 'Expense';
+          const date = val('led-date') || today();
+          const notes = val('led-notes');
+
+          if (!recipient || !department || !particular || !Number.isFinite(amount) || amount < 0) {
+            showNotice('Please complete Recipient Name, Department, Particular Type, and a valid Amount.');
+            return;
+          }
+
+          const existing = id ? (data.ledger || []).find(x => x.id === id) : null;
+          const isPaid = existing ? Boolean(existing.isPaid || existing.status === 'Paid') : false;
+
+          upsert('ledger', {
+            id: id || uid(),
+            recipient,
+            department,
+            particular,
+            amount,
+            category,
+            date,
+            isPaid,
+            status: isPaid ? 'Paid' : 'Unpaid',
+            actualDate: existing?.actualDate || '',
+            paymentMethod: existing?.paymentMethod || '',
+            bankAccountId: existing?.bankAccountId || '',
+            notes
+          });
+          resetLedgerForm();
+          toast('Payment entry saved as Unpaid');
+          return;
+        }
+
+        if (kind === 'attendance') {
+          const id = val('attendance-id');
+          const name = val('att-name');
+          const recordType = val('att-record-type') || 'Late';
+          const category = recordType === 'Leave' ? (val('att-category') || (data.leaveCategories?.[0] || '')) : '';
+          const from = val('att-from') || today();
+          const to = val('att-to') || from;
+          const duration = Number(val('att-duration')) || 1;
+          const notes = val('att-notes');
+
+          if (!name) {
+            showNotice('Please select a staff member.');
+            return;
+          }
+
+          upsert('attendance', {
+            id: id || uid(),
+            name,
+            recordType,
+            status: recordType,
+            category,
+            from,
+            to,
+            date: from,
+            duration,
+            notes
+          });
+          resetAttendanceForm();
+          toast('Attendance record saved');
+          return;
+        }
+
+        if (kind === 'incidents') {
+          const id = val('incidents-id');
+          const subType = val('inc-sub-type') === 'Particular' ? 'Particular' : 'Channel';
+          const title = val('inc-title');
+          const date = val('inc-date') || today();
+          const severity = val('inc-severity') || 'Medium';
+          const type = subType === 'Particular' ? val('inc-particular-select') : val('inc-channel-select');
+          const department = val('inc-department');
+          const qty = Math.max(1, Number(val('inc-qty')) || 1);
+          const owner = val('inc-owner');
+          const notes = val('inc-notes');
+
+          if (!title || !type) {
+            showNotice('Please enter an Issue / Exposure Title and select a Channel or Particular.');
+            return;
+          }
+
+          const existing = id ? (data.incidents || []).find(x => x.id === id) : null;
+          const isClosed = existing ? isIncidentRowClosed(existing) : false;
+
+          upsert('incidents', {
+            id: id || uid(),
+            subType,
+            title,
+            date,
+            severity,
+            type,
+            department,
+            qty,
+            owner,
+            actualCost: isClosed ? (existing?.actualCost ?? null) : null,
+            isClosed,
+            status: isClosed ? 'Closed' : 'Issue',
+            notes
+          });
+          resetIncidentForm();
+          toast('Exposure record saved');
+          return;
+        }
+
+        if (kind === 'approvals') {
+          const id = val('approvals-id');
+          const title = val('ap-title');
+          const category = val('ap-category') || 'Payment Settlement';
+          const owner = val('ap-owner');
+          const date = val('ap-date') || today();
+          const status = val('ap-status') || 'Pending';
+          const notes = val('ap-notes');
+
+          if (!title || !owner) {
+            showNotice('Please enter a Request / Decision and select a Department / Requester.');
+            return;
+          }
+
+          upsert('approvals', {
+            id: id || uid(),
+            title,
+            category,
+            owner,
+            date,
+            status,
+            notes
+          });
+          const form = e.target;
+          if (form && typeof form.reset === 'function') form.reset();
+          setval('approvals-id', '');
+          setval('ap-date', today());
+          toast('Approval record saved');
+        }
+      } catch (err) {
+        console.error('Save record error:', err);
+        showNotice('Could not save record: ' + (err?.message || 'Unexpected error'));
+      }
+    }
+
+    /* Bank Account Register CRUD */
+    function saveBankAccount(e) {
+      e.preventDefault();
+      const id = val('bank-id');
+      const company = val('bank-company');
+      const subName = val('bank-subname');
+      const accNo = val('bank-accno');
+      const notes = val('bank-notes');
+      if (!company || !subName) {
+        showNotice('Please enter both Company Name and Bank / Account Sub-Name.');
+        return;
+      }
+      upsert('bankAccounts', { id: id || uid(), company, subName, accNo, notes });
+      resetBankForm();
+      toast('Bank account saved');
+    }
+
+    function editBankAccount(id) {
+      const b = (data.bankAccounts || []).find(x => x.id === id);
+      if (!b) return;
+      setval('bank-id', b.id);
+      setval('bank-company', b.company);
+      setval('bank-subname', b.subName);
+      setval('bank-accno', b.accNo || '');
+      setval('bank-notes', b.notes || '');
+      setText('bank-form-heading', 'Edit Bank Account');
+      showEntry('banks');
+    }
+
+    function resetBankForm() {
+      const f = document.getElementById('bank-form');
+      if (f) f.reset();
+      setval('bank-id', '');
+      setText('bank-form-heading', 'Register Bank Account');
+      renderQuickBankSubNames();
+    }
+
+    function toggleQuickBankSubName() {
+      const box = document.getElementById('quick-bank-sub-box');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      renderQuickBankSubNames();
+    }
+
+    function quickRegisterBankSubName() {
+      const input = document.getElementById('quick-bank-sub-input');
+      const name = (input?.value || '').trim();
+      if (!name) { showNotice('Please enter a Bank / Account Sub-Name.'); return; }
+      if (!Array.isArray(data.bankSubNames)) data.bankSubNames = [...DEFAULT_BANK_SUBNAMES];
+      if (!data.bankSubNames.some(s => s.toLowerCase() === name.toLowerCase())) {
+        data.bankSubNames.push(name);
+      }
+      input.value = '';
+      setval('bank-subname', name);
+      persist();
+      toast('Sub-Name registered: ' + name);
+    }
+
+    function selectBankSubName(name) {
+      setval('bank-subname', name);
+      renderQuickBankSubNames();
+    }
+
+    function removeBankSubName(idx) {
+      if (!Array.isArray(data.bankSubNames)) return;
+      const removed = data.bankSubNames[idx];
+      data.bankSubNames.splice(idx, 1);
+      if (val('bank-subname') === removed) setval('bank-subname', '');
+      persist();
+      toast('Sub-Name removed');
+    }
+
+    function renderQuickBankSubNames() {
+      const subs = Array.isArray(data.bankSubNames) ? data.bankSubNames : [...DEFAULT_BANK_SUBNAMES];
+      const dl = document.getElementById('bank-subname-presets');
+      if (dl) {
+        dl.innerHTML = subs.map(s => `<option value="${esc(s)}"></option>`).join('');
+      }
+      const tagsEl = document.getElementById('quick-bank-sub-tags');
+      if (!tagsEl) return;
+      const currentVal = val('bank-subname');
+      tagsEl.innerHTML = subs.map((s, i) => {
+        const active = currentVal.toLowerCase() === s.toLowerCase();
+        return `
+          <span class="tag ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'} border">
+            <button type="button" onclick="selectBankSubName('${esc(s).replace(/'/g, "\\'")}')" class="font-semibold hover:underline">${esc(s)}</button>
+            <button type="button" onclick="removeBankSubName(${i})" class="${active ? 'text-indigo-200 hover:text-white' : 'text-rose-600'} font-bold ml-1">×</button>
+          </span>
+        `;
+      }).join('') || '<span class="muted">No registered sub-names yet.</span>';
+    }
+
+    function renderBankAccounts() {
+      renderQuickBankSubNames();
+      const list = data.bankAccounts || [];
+      setText('bank-count', list.length);
+      const tbody = document.getElementById('bank-table');
+      if (!tbody) return;
+      tbody.innerHTML = list.map(b => `
+        <tr class="border-t">
+          <td class="p-3 font-semibold">${esc(b.company)}</td>
+          <td class="p-3"><span class="tag bg-indigo-50 text-indigo-700">${esc(b.subName)}</span></td>
+          <td class="p-3">${esc(b.accNo || '—')}</td>
+          <td class="p-3">${esc(b.notes || '—')}</td>
+          <td class="p-3 whitespace-nowrap">
+            <button class="text-indigo-600 font-semibold mr-2 hover:underline" onclick="editBankAccount('${b.id}')">Edit</button>
+            <button class="text-rose-600 hover:underline" onclick="del('bankAccounts','${b.id}')">Delete</button>
+          </td>
+        </tr>
+      `).join('') || empty(5);
+    }
+
+    function formatBankOptionLabel(b) {
+      return `${b.company ? b.company + ' - ' : ''}${b.subName}${b.accNo ? ' (' + b.accNo + ')' : ''}`;
+    }
+
+    /* Inline Unpaid -> Paid Settlement on Each Row */
+    function toggleLedgerPaid(id, checked) {
+      const idx = data.ledger.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.ledger[idx].isPaid = Boolean(checked);
+      data.ledger[idx].status = checked ? 'Paid' : 'Unpaid';
+      if (checked) {
+        if (!data.ledger[idx].actualDate) data.ledger[idx].actualDate = today();
+        if (!data.ledger[idx].paymentMethod) data.ledger[idx].paymentMethod = 'Cash';
+      } else {
+        data.ledger[idx].actualDate = '';
+        data.ledger[idx].paymentMethod = '';
+        data.ledger[idx].bankAccountId = '';
+      }
+      persist();
+      toast(checked ? 'Marked as Paid — set Actual Date & Cash/Bank' : 'Reverted to Unpaid');
+    }
+
+    function updateLedgerActualDate(id, dt) {
+      const idx = data.ledger.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.ledger[idx].actualDate = dt;
+      try { localStorage.setItem('paymentDeptDashboard_v1', JSON.stringify(data)); } catch (e) {}
+      updateStorage();
+    }
+
+    function updateLedgerMethod(id, method) {
+      const idx = data.ledger.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.ledger[idx].paymentMethod = method;
+      if (method !== 'Bank') {
+        data.ledger[idx].bankAccountId = '';
+      } else if (!data.ledger[idx].bankAccountId && (data.bankAccounts || []).length > 0) {
+        data.ledger[idx].bankAccountId = data.bankAccounts[0].id;
+      }
+      persist();
+    }
+
+    function updateLedgerBankAccount(id, bankId) {
+      const idx = data.ledger.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.ledger[idx].bankAccountId = bankId;
+      try { localStorage.setItem('paymentDeptDashboard_v1', JSON.stringify(data)); } catch (e) {}
+      updateStorage();
+      renderExecutive();
+    }
+
+    function renderLedgerTable() {
+      const q = (document.getElementById('ledger-search')?.value || '').toLowerCase();
+      const rows = filtered('ledger').filter(x =>
+        [x.recipient, x.department, x.particular, x.category, x.status, x.notes].join(' ').toLowerCase().includes(q)
+      );
+      setText('ledger-count', rows.length);
+      const tbody = document.getElementById('ledger-table');
+      if (!tbody) return;
+
+      const banks = data.bankAccounts || [];
+
+      tbody.innerHTML = rows.map(x => {
+        const isPaid = Boolean(x.isPaid || x.status === 'Paid');
+        const isBank = isPaid && x.paymentMethod === 'Bank';
+        const amtFmt = Number(x.amount || 0).toLocaleString();
+        const catTag = x.category === 'Income'
+          ? `<span class="tag bg-emerald-50 text-emerald-700">Income</span>`
+          : `<span class="tag bg-rose-50 text-rose-700">Expense</span>`;
+
+        const bankOptionsHtml = banks.length
+          ? `<option value="">Select Bank Account</option>` + banks.map(b => `<option value="${esc(b.id)}" ${x.bankAccountId === b.id ? 'selected' : ''}>${esc(formatBankOptionLabel(b))}</option>`).join('')
+          : `<option value="">No Bank Registered</option>`;
+
+        return `
+          <tr class="border-t align-top hover:bg-slate-50/70">
+            <td class="p-2.5">
+              <div class="font-bold text-slate-900">${esc(x.recipient)}</div>
+              <div class="muted">${esc(x.date)}</div>
+              ${x.notes ? `<div class="muted text-slate-600 mt-0.5">${esc(x.notes)}</div>` : ''}
+            </td>
+            <td class="p-2.5">
+              <div class="font-semibold text-slate-800">${esc(x.department)}</div>
+              <div class="text-indigo-700 font-medium">${esc(x.particular)}</div>
+            </td>
+            <td class="p-2.5 text-right whitespace-nowrap">
+              <div class="font-extrabold ${x.category === 'Income' ? 'text-emerald-700' : 'text-rose-700'}">${amtFmt}</div>
+              <div class="mt-1">${catTag}</div>
+            </td>
+            <td class="p-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                ${statusTag(isPaid ? 'Paid' : 'Unpaid')}
+                <label class="inline-flex items-center gap-1 cursor-pointer select-none px-2 py-0.5 rounded-md border ${isPaid ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                  <input type="checkbox" class="rounded accent-emerald-600 cursor-pointer" ${isPaid ? 'checked' : ''} onchange="toggleLedgerPaid('${x.id}', this.checked)" />
+                  <span class="text-[11px] font-semibold">Paid</span>
+                </label>
+              </div>
+              ${isPaid ? `
+                <div class="mt-2 flex flex-wrap items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                  <div class="flex flex-col">
+                    <span class="text-[10px] font-semibold text-slate-500">Actual Date</span>
+                    <input type="date" value="${esc(x.actualDate || today())}" onchange="updateLedgerActualDate('${x.id}', this.value)" class="border border-slate-300 rounded px-1.5 py-1 text-[11px] bg-white" />
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="text-[10px] font-semibold text-slate-500">Cash / Bank</span>
+                    <select onchange="updateLedgerMethod('${x.id}', this.value)" class="border border-slate-300 rounded px-1.5 py-1 text-[11px] bg-white font-medium">
+                      <option value="Cash" ${x.paymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
+                      <option value="Bank" ${x.paymentMethod === 'Bank' ? 'selected' : ''}>Bank</option>
+                    </select>
+                  </div>
+                  ${isBank ? `
+                    <div class="flex flex-col min-w-[160px]">
+                      <span class="text-[10px] font-semibold text-indigo-700">Bank Channel</span>
+                      <select onchange="updateLedgerBankAccount('${x.id}', this.value)" class="border border-indigo-300 rounded px-1.5 py-1 text-[11px] bg-white font-medium">
+                        ${bankOptionsHtml}
+                      </select>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : `<div class="muted mt-1">Check <b>Paid</b> to enter Actual Date & Cash / Bank</div>`}
+            </td>
+            <td class="p-2.5 whitespace-nowrap">
+              <button class="text-indigo-600 font-semibold mr-2 hover:underline" onclick="editRecord('ledger','${x.id}')">Edit</button>
+              <button class="text-rose-600 hover:underline" onclick="del('ledger','${x.id}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || empty(5);
+    }
+
+    /* Tasks & Objectives */
+    function updateTaskProgressControls() {
+      const status = val('task-status');
+      const input = document.getElementById('task-progress');
+      const help = document.getElementById('progress-help');
+      const wrap = document.getElementById('overdue-days-wrap');
+      if (!input) return;
+      if (status === 'Completed' || status === 'Overdue') {
+        input.value = 100;
+        input.disabled = true;
+        if (help) help.textContent = status + ' tasks are automatically set to 100%.';
+      } else if (status === 'Pending') {
+        input.value = 0;
+        input.disabled = true;
+        if (help) help.textContent = 'Pending tasks are automatically set to 0%.';
+      } else {
+        input.disabled = false;
+        input.min = 1;
+        input.max = 99;
+        if (+input.value < 1 || +input.value > 99) input.value = 50;
+        if (help) help.textContent = 'In Progress: enter 1% to 99%.';
+      }
+      setText('progress-label', input.value + '%');
+      if (wrap) wrap.classList.toggle('hidden', status !== 'Overdue');
+      updateOverdueDays();
+    }
+
+    function updateOverdueDays() {
+      const due = val('task-due');
+      const status = val('task-status');
+      const el = document.getElementById('task-overdue-days');
+      if (!el) return;
+      if (status === 'Overdue' && due && (el.value === '' || el.dataset.suggested !== 'yes')) {
+        const a = new Date(due + 'T00:00:00');
+        const b = new Date(today() + 'T00:00:00');
+        el.value = Math.max(0, Math.floor((b - a) / 86400000));
+        el.dataset.suggested = 'yes';
+      }
+      if (status !== 'Overdue') {
+        el.value = 0;
+        el.dataset.suggested = 'no';
+      }
+    }
+
+    function updateTaskType() {
+      const type = val('task-type');
+      const routine = type === 'Routine Task';
+      document.getElementById('routine-task-wrap')?.classList.toggle('hidden', !routine);
+      document.getElementById('objective-task-wrap')?.classList.toggle('hidden', routine);
+      const tInp = document.getElementById('task-title');
+      const oSel = document.getElementById('task-objective');
+      const oTitleInp = document.getElementById('task-objective-title');
+      if (tInp) tInp.required = routine;
+      if (oSel) oSel.required = false;
+      if (oTitleInp) oTitleInp.required = !routine;
+      if (!routine) {
+        populateObjectiveOptions(val('task-id'));
+        handleObjectiveSelectChange();
+      }
+    }
+
+    function handleObjectiveSelectChange() {
+      const objId = val('task-objective');
+      const oTitleInp = document.getElementById('task-objective-title');
+      if (!oTitleInp) return;
+      if (objId) {
+        const found = (data.objectives || []).find(o => o.id === objId);
+        if (found) oTitleInp.value = found.title;
+      }
+    }
+
+    function populateTaskOwners(selected = '') {
+      const el = document.getElementById('task-owner');
+      if (!el) return;
+      const names = (data.members || []).map(m => m.name).filter(Boolean);
+      el.innerHTML = '<option value="">Select a team member</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      if (selected && names.includes(selected)) el.value = selected;
+    }
+
+    function populateObjectiveOptions(editingTaskId = '') {
+      const el = document.getElementById('task-objective');
+      if (!el) return;
+      const current = editingTaskId ? data.tasks.find(t => t.id === editingTaskId) : null;
+      const linked = new Set(data.tasks.filter(t => t.type === 'Objective Task' && t.objective && t.id !== editingTaskId).map(t => t.objective));
+      const available = data.objectives.filter(o => !linked.has(o.id) || (current && current.objective === o.id));
+      el.innerHTML = '<option value="">Select an existing objective (or enter custom below)</option>' + available.map(o => `<option value="${o.id}">${esc(o.code)} — ${esc(o.title)}</option>`).join('');
+      if (current?.objective) el.value = current.objective;
+    }
+
+    function resetTask() {
+      const f = document.getElementById('task-form');
+      if (f) f.reset();
+      setval('task-id', '');
+      setval('task-type', 'Routine Task');
+      setval('task-date', today());
+      setval('task-due', today());
+      setval('task-status', 'In Progress');
+      setval('task-priority', 'Medium');
+      setval('task-progress', 50);
+      setval('task-overdue-days', 0);
+      setText('progress-label', '50%');
+      setText('task-heading', 'Add New Task / Activity');
+      populateTaskOwners();
+      populateObjectiveOptions();
+      updateTaskType();
+      updateTaskProgressControls();
+    }
+
+    function saveTask(e) {
+      e.preventDefault();
+      try {
+        const id = val('task-id');
+        const type = val('task-type') || 'Routine Task';
+        const owner = val('task-owner');
+        if (!Array.isArray(data.members) || !data.members.some(m => m.name === owner)) {
+          showNotice('Please add and select an assigned member in Team Profiles & Workload first.');
+          return;
+        }
+        let title = '';
+        let objective = '';
+        if (type === 'Objective Task') {
+          objective = val('task-objective');
+          const customTitle = val('task-objective-title');
+          const obj = objective ? (data.objectives || []).find(o => o.id === objective) : null;
+          if (objective && !obj) { showNotice('Selected objective was not found.'); return; }
+          if (objective) {
+            const duplicate = (data.tasks || []).some(t => t.type === 'Objective Task' && t.objective === objective && t.id !== id);
+            if (duplicate) { showNotice('This objective is already assigned to another Objective Task.'); return; }
+          }
+          title = customTitle || (obj ? obj.title : '');
+          if (!title) { showNotice('Please enter an Objective Task / Goal title or select an objective.'); return; }
+        } else {
+          title = val('task-title');
+          if (!title) { showNotice('Please enter a Task / Deliverable.'); return; }
+        }
+        const status = val('task-status') || 'In Progress';
+        let p = +val('task-progress');
+        if (status === 'Completed' || status === 'Overdue') p = 100;
+        else if (status === 'Pending') p = 0;
+        else p = Math.min(99, Math.max(1, p || 1));
+
+        const dueDate = val('task-due');
+        const calculatedDays = status === 'Overdue' && dueDate ? Math.max(0, Math.floor((new Date(today() + 'T00:00:00') - new Date(dueDate + 'T00:00:00')) / 86400000)) : 0;
+        const enteredDays = status === 'Overdue' ? Number(document.getElementById('task-overdue-days')?.value) : 0;
+        const overdueDays = status === 'Overdue' ? (Number.isFinite(enteredDays) && enteredDays >= 0 ? enteredDays : calculatedDays) : 0;
+
+        upsert('tasks', {
+          id: id || uid(),
+          code: val('task-code'),
+          type,
+          title,
+          objective: objective || null,
+          owner,
+          date: val('task-date') || today(),
+          due: dueDate || today(),
+          status,
+          priority: val('task-priority') || 'Medium',
+          progress: p,
+          overdueDays,
+          notes: val('task-notes')
+        });
+        resetTask();
+        toast('Task saved successfully');
+      } catch (err) {
+        console.error('Save task error:', err);
+        showNotice('Could not save task: ' + (err?.message || 'Unexpected error'));
+      }
+    }
+
+    function upsert(k, x) {
+      const i = data[k].findIndex(a => a.id === x.id);
+      if (i < 0) data[k].unshift(x);
+      else data[k][i] = x;
+      persist();
+    }
+
+    function editTask(id) {
+      const x = data.tasks.find(a => a.id === id);
+      if (!x) return;
+      setval('task-id', x.id);
+      setval('task-code', x.code);
+      setval('task-type', x.type || 'Routine Task');
+      setval('task-title', x.title);
+      setval('task-objective-title', x.type === 'Objective Task' ? x.title : '');
+      setval('task-date', x.date);
+      setval('task-due', x.due);
+      setval('task-status', x.status);
+      setval('task-priority', x.priority);
+      setval('task-progress', x.progress);
+      setval('task-overdue-days', x.overdueDays ?? 0);
+      setval('task-notes', x.notes || '');
+      populateTaskOwners(x.owner);
+      populateObjectiveOptions(x.id);
+      if (x.objective) setval('task-objective', x.objective);
+      setText('progress-label', x.progress + '%');
+      setText('task-heading', 'Edit Task / Activity');
+      updateTaskType();
+      updateTaskProgressControls();
+      showEntry('tasks');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function editRecord(k, id) {
+      const x = (data[k] || []).find(a => a.id === id);
+      if (!x) return;
+      if (k === 'ledger') {
+        setval('ledger-id', x.id);
+        setval('led-recipient', x.recipient || '');
+        populateLedgerDropdowns(x.department, x.particular);
+        setval('led-dept', x.department || '');
+        setval('led-particular', x.particular || '');
+        setval('led-amount', x.amount ?? 0);
+        setval('led-category', x.category || 'Expense');
+        setval('led-date', x.date || today());
+        setval('led-notes', x.notes || '');
+        setText('ledger-form-heading', 'Edit Payment & Financial Entry');
+        showEntry('ledger');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (k === 'incidents') {
+        const sub = x.subType || 'Channel';
+        setval('incidents-id', x.id);
+        setval('inc-sub-type', sub);
+        switchIncidentSubTab(sub);
+        setval('inc-title', x.title || '');
+        setval('inc-date', x.date || today());
+        setval('inc-severity', x.severity || 'Medium');
+        if (sub === 'Particular') setval('inc-particular-select', x.type || '');
+        else setval('inc-channel-select', x.type || '');
+        setval('inc-department', x.department || '');
+        setval('inc-qty', x.qty ?? 1);
+        setval('inc-owner', x.owner || '');
+        setval('inc-estimate', x.estimateCost ?? 0);
+        setval('inc-notes', x.notes || '');
+        showEntry('incidents');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (k === 'attendance') {
+        setval('attendance-id', x.id);
+        populateAttendanceStaff(x.name);
+        setval('att-record-type', x.recordType || 'Late');
+        renderLeaveCategories();
+        setval('att-category', x.category || (data.leaveCategories[0] || ''));
+        setval('att-from', x.from || x.date || today());
+        setval('att-to', x.to || x.date || today());
+        setval('att-duration', x.duration ?? 1);
+        setval('att-notes', x.notes || '');
+        toggleAttendanceCategory();
+        showEntry('attendance');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (k === 'approvals') {
+        setval('approvals-id', x.id);
+        setval('ap-title', x.title || '');
+        setval('ap-category', x.category || 'Payment Settlement');
+        setval('ap-owner', x.owner || '');
+        setval('ap-date', x.date || today());
+        setval('ap-status', x.status || 'Pending');
+        setval('ap-notes', x.notes || '');
+        showEntry('approvals');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function del(k, id) {
+      if (k === 'objectives' && data.tasks.some(t => t.objective === id)) {
+        showNotice('This objective is linked to an Objective Task. Delete or change that task first.');
+        return;
+      }
+      if (k === 'members') {
+        const mem = data.members.find(m => m.id === id);
+        if (mem && data.tasks.some(t => t.owner === mem.name)) {
+          showNotice('This member has assigned tasks. Reassign or delete those tasks first.');
+          return;
+        }
+      }
+      showConfirm('Are you sure you want to delete this record?', () => {
+        data[k] = (data[k] || []).filter(x => x.id !== id);
+        persist();
+        if (k === 'members') populateTaskOwners();
+        if (k === 'objectives') populateObjectiveOptions();
+        toast('Record deleted');
+      }, 'Delete Record', true);
+    }
+
+    function actions(k, id) {
+      return `<button class="text-indigo-600 font-semibold mr-2 hover:underline" onclick="editRecord('${k}','${id}')">Edit</button><button class="text-rose-600 hover:underline" onclick="del('${k}','${id}')">Delete</button>`;
+    }
+
+    function statusTag(s) {
+      const c = (s === 'Completed' || s === 'Approved' || s === 'Resolved' || s === 'Paid' || s === 'Closed')
+        ? 'bg-emerald-50 text-emerald-700'
+        : (s === 'Overdue' || s === 'Critical' || s === 'Absent' || s === 'Rejected' || s === 'Issue' || s === 'Unpaid')
+          ? 'bg-rose-50 text-rose-700'
+          : 'bg-amber-50 text-amber-700';
+      return `<span class="tag ${c}">${esc(s || '—')}</span>`;
+    }
+
+    function empty(n) {
+      return `<tr><td colspan="${n}" class="p-6 text-center text-slate-400">No records found for this date range.</td></tr>`;
+    }
+
+    function renderTasks() {
+      const q = (document.getElementById('task-search')?.value || '').toLowerCase();
+      const a = filtered('tasks').filter(x => [x.code, x.title, x.owner, x.type].join(' ').toLowerCase().includes(q));
+      setText('task-count', a.length);
+      const tbody = document.getElementById('task-table');
+      if (!tbody) return;
+      tbody.innerHTML = a.map(x => `
+        <tr class="border-t">
+          <td class="p-3"><b>${esc(x.code)} · ${esc(x.title)}</b><div class="muted">${esc(x.type || 'Routine Task')} · ${esc(x.priority)}</div></td>
+          <td class="p-3">${esc(x.owner)}</td>
+          <td class="p-3">${esc(x.due)}</td>
+          <td class="p-3">${x.progress}%${x.status === 'Overdue' ? `<div class="muted">${x.overdueDays ?? 0} days overdue</div>` : ''}</td>
+          <td class="p-3">${statusTag(x.status)}</td>
+          <td class="p-3 whitespace-nowrap"><button class="text-indigo-600 font-semibold mr-2" onclick="editTask('${x.id}')">Edit</button><button class="text-rose-600" onclick="del('tasks','${x.id}')">Delete</button></td>
+        </tr>
+      `).join('') || empty(6);
+    }
+
+    function renderRecord(k, cols) {
+      const a = filtered(k);
+      const span = { attendance: 6, approvals: 5 }[k] || 5;
+      const tbody = document.getElementById(k + '-table');
+      if (!tbody) return;
+      tbody.innerHTML = a.map(x => `<tr class="border-t">${cols(x)}<td class="p-3 whitespace-nowrap">${actions(k, x.id)}</td></tr>`).join('') || empty(span);
+    }
+
+    /* Incidents / Holds & Particular Exposure */
+    function isIncidentRowClosed(x) {
+      return Boolean(x && (x.isClosed || x.status === 'Closed' || x.status === 'Resolved'));
+    }
+
+    function isActiveIncidentStatus(x) {
+      return !isIncidentRowClosed(x);
+    }
+
+    function toggleIncidentClosed(id, checked) {
+      const idx = data.incidents.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      data.incidents[idx].isClosed = Boolean(checked);
+      data.incidents[idx].status = checked ? 'Closed' : 'Issue';
+      if (!checked) data.incidents[idx].actualCost = null;
+      persist();
+      toast(checked ? 'Closed enabled — enter Actual Cost' : 'Reopened as Issue');
+    }
+
+    function updateIncidentActualInTable(id, rawVal) {
+      const idx = data.incidents.findIndex(r => r.id === id);
+      if (idx < 0 || !isIncidentRowClosed(data.incidents[idx])) return;
+      const trimmed = String(rawVal ?? '').trim();
+      const parsed = trimmed === '' ? null : Math.max(0, Number(trimmed));
+      data.incidents[idx].actualCost = (parsed !== null && Number.isFinite(parsed)) ? parsed : null;
+      try { localStorage.setItem('paymentDeptDashboard_v1', JSON.stringify(data)); } catch (e) {}
+      updateStorage();
+      renderExecutive();
+    }
+
+    function switchIncidentSubTab(sub) {
+      setval('inc-sub-type', sub);
+      setText('inc-form-heading', sub === 'Particular' ? 'Particular Exposure Report' : 'Channel Hold / Issue Report');
+      const b1 = document.getElementById('subtab-inc-channel');
+      const b2 = document.getElementById('subtab-inc-particular');
+      if (b1) b1.className = 'btn ' + (sub === 'Channel' ? 'primary' : 'secondary');
+      if (b2) b2.className = 'btn ' + (sub === 'Particular' ? 'primary' : 'secondary');
+      const isPart = sub === 'Particular';
+      document.getElementById('inc-channel-wrap')?.classList.toggle('hidden', isPart);
+      document.getElementById('inc-particular-wrap')?.classList.toggle('hidden', !isPart);
+    }
+
+    function resetIncidentForm() {
+      const sub = val('inc-sub-type') || 'Channel';
+      document.getElementById('incidents-form')?.reset();
+      setval('incidents-id', '');
+      setval('inc-sub-type', sub);
+      setval('inc-qty', 1);
+      setval('inc-date', today());
+      switchIncidentSubTab(sub);
+    }
+
+    function renderSplitIncidents() {
+      const chInc = filtered('incidents').filter(x => (x.subType || 'Channel') === 'Channel');
+      const ptInc = filtered('incidents').filter(x => (x.subType || 'Channel') === 'Particular');
+      const chOpenQty = chInc.filter(isActiveIncidentStatus).reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+      const ptOpenQty = ptInc.filter(isActiveIncidentStatus).reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+
+      setText('channel-inc-count', chInc.length);
+      setText('channel-inc-active-qty', chOpenQty);
+      setText('particular-inc-count', ptInc.length);
+      setText('particular-inc-active-qty', ptOpenQty);
+
+      const renderRow = x => {
+        const closed = isIncidentRowClosed(x);
+        const dispStatus = closed ? 'Closed' : 'Issue';
+        const actVal = (closed && x.actualCost !== null && x.actualCost !== undefined) ? x.actualCost : '';
+        return `
+          <tr class="border-t">
+            <td class="p-2.5"><b>${esc(x.date)}</b><div class="font-medium text-slate-800">${esc(x.title)}</div></td>
+            <td class="p-2.5">${esc(x.type)}<div class="muted">${esc(x.department || '')}</div></td>
+            <td class="p-2.5 font-bold">${esc(x.qty ?? 1)}</td>
+            <td class="p-2.5">${statusTag(dispStatus)}</td>
+            <td class="p-2.5 text-center">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded-md border ${closed ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'}">
+                <input type="checkbox" class="rounded accent-emerald-600 cursor-pointer" ${closed ? 'checked' : ''} onchange="toggleIncidentClosed('${x.id}', this.checked)" />
+                <span class="text-[11px] font-semibold">Closed</span>
+              </label>
+            </td>
+            <td class="p-2.5">
+              <input id="inc-actual-input-${x.id}" type="number" min="0" step="any"
+                class="w-28 border rounded-lg px-2 py-1 text-xs font-semibold ${closed ? 'border-emerald-400 bg-white text-slate-900' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'}"
+                ${closed ? '' : 'disabled'}
+                value="${esc(actVal)}"
+                placeholder="${closed ? 'Enter amount' : 'Check Closed'}"
+                oninput="updateIncidentActualInTable('${x.id}', this.value)" />
+            </td>
+            <td class="p-2.5 whitespace-nowrap">${actions('incidents', x.id)}</td>
+          </tr>
+        `;
+      };
+
+      const chEl = document.getElementById('incidents-channel-table');
+      const ptEl = document.getElementById('incidents-particular-table');
+      if (chEl) chEl.innerHTML = chInc.map(renderRow).join('') || empty(7);
+      if (ptEl) ptEl.innerHTML = ptInc.map(renderRow).join('') || empty(7);
+    }
+
+    function resetObjective() {
+      const f = document.getElementById('obj-form');
+      if (f) f.reset();
+      setval('obj-id', '');
+      setval('obj-start', today());
+      setval('obj-end', today());
+      setval('obj-priority', 'Medium');
+      setText('obj-heading', 'Add Department Objective');
+    }
+
+    function saveObjective(e) {
+      e.preventDefault();
+      try {
+        const id = val('obj-id');
+        const code = val('obj-code');
+        const title = val('obj-title');
+        const start = val('obj-start') || today();
+        const target = val('obj-end') || start;
+        const priority = val('obj-priority') || 'Medium';
+
+        if (!code || !title) {
+          showNotice('Please enter both Objective ID and Objective / Goal.');
+          return;
+        }
+
+        upsert('objectives', {
+          id: id || uid(),
+          code,
+          title,
+          start,
+          target,
+          priority
+        });
+
+        resetObjective();
+        toast('Objective saved successfully');
+      } catch (err) {
+        console.error('Save objective error:', err);
+        showNotice('Could not save objective: ' + (err?.message || 'Unexpected error'));
+      }
+    }
+
+    function renderObjectives() {
+      const a = filtered('objectives');
+      setText('obj-total', a.length);
+      setText('obj-done', a.filter(o => data.tasks.some(t => t.objective === o.id && t.status === 'Completed')).length);
+      setText('obj-active', a.filter(o => data.tasks.some(t => t.objective === o.id && t.status === 'In Progress')).length);
+      const tbody = document.getElementById('obj-table');
+      if (!tbody) return;
+      tbody.innerHTML = a.map(o => {
+        const t = data.tasks.find(t => t.objective === o.id);
+        return `
+          <tr class="border-t">
+            <td class="p-3"><b>${esc(o.code)}</b><div>${esc(o.title)}</div><div class="muted">${esc(o.start)} → ${esc(o.target)}</div></td>
+            <td class="p-3">${t ? esc(t.code) + ' · ' + esc(t.title) : 'Available — not assigned'}</td>
+            <td class="p-3">${t ? t.progress + '%' : '—'}</td>
+            <td class="p-3">${statusTag(t?.status || 'Available')}</td>
+            <td class="p-3"><button class="text-indigo-600 mr-2" onclick="editObjective('${o.id}')">Edit</button><button class="text-rose-600" onclick="del('objectives','${o.id}')">Delete</button></td>
+          </tr>
+        `;
+      }).join('') || empty(5);
+      populateObjectiveOptions(val('task-id'));
+    }
+
+    function editObjective(id) {
+      const x = data.objectives.find(o => o.id === id);
+      if (!x) return;
+      setval('obj-id', x.id);
+      setval('obj-code', x.code);
+      setval('obj-title', x.title);
+      setval('obj-start', x.start);
+      setval('obj-end', x.target);
+      setval('obj-priority', x.priority);
+      setText('obj-heading', 'Edit Department Objective');
+      switchTab('objectives');
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      const id = val('member-id');
+      upsert('members', {
+        id: id || uid(),
+        name: val('member-name'),
+        role: val('member-role'),
+        resp: val('member-resp')
+      });
+      document.getElementById('member-form')?.reset();
+      setval('member-id', '');
+      populateTaskOwners();
+      toast('Team member saved');
+    }
+
+    function editMember(id) {
+      const x = data.members.find(m => m.id === id);
+      if (!x) return;
+      setval('member-id', x.id);
+      setval('member-name', x.name);
+      setval('member-role', x.role);
+      setval('member-resp', x.resp);
+    }
+
+    function renderLeaveCategories() {
+      const list = document.getElementById('leave-category-list');
+      if (list) {
+        list.innerHTML = (data.leaveCategories || []).map((c, i) => `
+          <span class="tag bg-slate-100 text-slate-700 border border-slate-200">
+            ${esc(c)} <button type="button" onclick="removeLeaveCategory(${i})" class="text-rose-600 font-bold ml-1">×</button>
+          </span>
+        `).join('');
+      }
+      const sel = document.getElementById('att-category');
+      if (sel) {
+        const old = sel.value;
+        sel.innerHTML = (data.leaveCategories || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (data.leaveCategories.includes(old)) sel.value = old;
+      }
+    }
+
+    function removeLeaveCategory(idx) {
+      data.leaveCategories.splice(idx, 1);
+      persist();
+      toast('Leave category removed');
+    }
+
+    function addLeaveCategory() {
+      const input = document.getElementById('new-leave-category');
+      const name = (input?.value || '').trim();
+      if (!name) { showNotice('Enter a category name first.'); return; }
+      if (!data.leaveCategories.some(c => c.toLowerCase() === name.toLowerCase())) {
+        data.leaveCategories.push(name);
+      }
+      input.value = '';
+      persist();
+      toast('Leave category added');
+    }
+
+    function toggleAttendanceCategory() {
+      const rt = val('att-record-type');
+      document.getElementById('att-category-wrap')?.classList.toggle('hidden', rt !== 'Leave');
+    }
+
+    function populateAttendanceStaff(selected = '') {
+      const el = document.getElementById('att-name');
+      if (!el) return;
+      el.innerHTML = '<option value="">Select Staff Member</option>' + (data.members || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+      if (selected) el.value = selected;
+    }
+
+    function resetAttendanceForm() {
+      document.getElementById('attendance-form')?.reset();
+      setval('attendance-id', '');
+      setval('att-from', today());
+      setval('att-to', today());
+      populateAttendanceStaff();
+      renderLeaveCategories();
+      toggleAttendanceCategory();
+    }
+
+    function render() {
+      try {
+        populateLedgerDropdowns(val('led-dept'), val('led-particular'));
+        renderLedgerTable();
+        renderBankAccounts();
+        renderTasks();
+        renderObjectives();
+        populateAttendanceStaff(val('att-name'));
+        renderLeaveCategories();
+        toggleAttendanceCategory();
+
+        renderRecord('attendance', x => {
+          const rt = x.recordType || x.status || '';
+          const unit = rt === 'Late' ? 'time(s)' : 'day(s)';
+          return `
+            <td class="p-3 font-semibold">${esc(x.name)}</td>
+            <td class="p-3">${statusTag(rt)}${rt === 'Leave' && x.category ? ' <span class="text-slate-700 font-medium">· ' + esc(x.category) + '</span>' : ''}</td>
+            <td class="p-3">${esc(x.from || x.date)}${x.to && x.to !== x.from ? ' → ' + esc(x.to) : ''}</td>
+            <td class="p-3 font-semibold">${esc(x.duration ?? '—')} <span class="muted">${unit}</span></td>
+            <td class="p-3 text-slate-600">${esc(x.notes || '—')}</td>
+          `;
+        });
+
+        renderSplitIncidents();
+
+        renderRecord('approvals', x => `
+          <td class="p-3"><b>${esc(x.title)}</b><div class="muted">${esc(x.category)}</div></td>
+          <td class="p-3">${esc(x.owner)}</td>
+          <td class="p-3">${esc(x.date)}</td>
+          <td class="p-3">${statusTag(x.status)}</td>
+        `);
+
+        renderTeam();
+        renderExecutive();
+        if (window.lucide) lucide.createIcons();
+      } catch (err) {
+        console.error('Render error:', err);
+      }
+    }
+
+    function renderTeam() {
+      const grid = document.getElementById('team-grid');
+      if (!grid) return;
+      const html = (data.members || []).map(m => {
+        const ts = data.tasks.filter(t => t.owner === m.name);
+        const done = ts.filter(t => t.status === 'Completed').length;
+        const att = data.attendance.filter(a => a.name === m.name).length;
+        return `
+          <div class="panel">
+            <div class="flex justify-between">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">${esc(m.name.slice(0, 1).toUpperCase())}</div>
+              <div>
+                <button class="text-indigo-600 text-xs mr-2" onclick="editMember('${m.id}')">Edit</button>
+                <button class="text-rose-600 text-xs" onclick="del('members','${m.id}')">Delete</button>
+              </div>
+            </div>
+            <h3 class="font-bold mt-3">${esc(m.name)}</h3>
+            <p class="muted">${esc(m.role)}</p>
+            <p class="text-xs mt-3">${esc(m.resp)}</p>
+            <div class="grid grid-cols-2 gap-2 mt-4">
+              <div class="bg-slate-50 p-2 rounded-lg"><b>${ts.length}</b><p class="muted">Assigned Tasks</p></div>
+              <div class="bg-emerald-50 p-2 rounded-lg"><b>${done}</b><p class="muted">Completed</p></div>
+            </div>
+            <p class="muted mt-2">Attendance exception logs: ${att}</p>
+          </div>
+        `;
+      }).join('');
+      grid.innerHTML = html || '<div class="panel text-sm text-slate-400">No team members added yet. Add staff profiles to track ownership and calculate department attendance percentages.</div>';
+    }
+
+    function formatPct(n) {
+      const rounded = Math.round((Number(n) || 0) * 10) / 10;
+      return rounded + '%';
+    }
+
+    /* =========================================================================
+       EXECUTIVE SUMMARY RENDERER
+       ========================================================================= */
+    function renderExecutive() {
+      const t = filtered('tasks');
+      const objs = filtered('objectives');
+      const led = filtered('ledger');
+      const att = filtered('attendance');
+      const inc = filtered('incidents');
+      const ap = filtered('approvals');
+
+      /* Section 1 */
+      const routineTasks = t.filter(x => (x.type || 'Routine Task') === 'Routine Task');
+      const routineDone = routineTasks.filter(x => x.status === 'Completed').length;
+      const routineActive = routineTasks.filter(x => x.status === 'In Progress').length;
+      const routinePending = routineTasks.filter(x => x.status === 'Pending' || x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+      const routinePct = routineTasks.length ? Math.round((routineDone / routineTasks.length) * 100) : 0;
+
+      setText('k-routine-pct', routinePct + '%');
+      setText('k-routine-badge', `${routineDone} / ${routineTasks.length} Done`);
+      setText('k-routine-active', routineActive);
+      setText('k-routine-pending', routinePending);
+      const barR = document.getElementById('bar-routine');
+      if (barR) barR.style.width = routinePct + '%';
+
+      const objTasks = t.filter(x => x.type === 'Objective Task');
+      const objDone = objTasks.filter(x => x.status === 'Completed').length;
+      const objActive = objTasks.filter(x => x.status === 'In Progress').length;
+      const objPending = objTasks.filter(x => x.status === 'Pending' || x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+
+      // Combine Objective Tasks and Objectives & Goals entries so saving in either shows up in Executive Summary
+      const linkedObjIds = new Set(objTasks.map(tk => tk.objective).filter(Boolean));
+      const standaloneGoals = objs.filter(o => !linkedObjIds.has(o.id)).map(o => {
+        const isDone = o.status === 'Completed';
+        return {
+          id: o.id,
+          code: o.code || '',
+          title: o.title || 'Objective Goal',
+          owner: o.owner || 'Objective Goal',
+          due: o.target || o.start || '',
+          status: o.status || (isDone ? 'Completed' : 'Pending'),
+          progress: isDone ? 100 : (Number(o.progress) || 0),
+          notes: o.notes || '',
+          isGoalOnly: true
+        };
+      });
+
+      const combinedObjItems = [...objTasks, ...standaloneGoals];
+      const combinedDone = combinedObjItems.filter(x => x.status === 'Completed').length;
+      const objPct = combinedObjItems.length ? Math.round((combinedDone / combinedObjItems.length) * 100) : 0;
+
+      setText('k-obj-pct', objPct + '%');
+      setText('k-obj-badge', `${combinedDone} / ${combinedObjItems.length} Done (${combinedObjItems.length} Entry)`);
+      setText('k-obj-entries', combinedObjItems.length);
+      setText('k-obj-goals', objs.length);
+      setText('k-obj-active', objActive);
+      setText('k-obj-pending', objPending);
+      const objListEl = document.getElementById('k-obj-entries-list');
+      if (objListEl) {
+        objListEl.innerHTML = combinedObjItems.length
+          ? combinedObjItems.map(tk => `
+              <div class="flex items-center justify-between gap-1.5 bg-violet-50/60 border border-violet-100 rounded px-2 py-0.5">
+                <span class="truncate font-medium text-slate-800">${esc((tk.code ? tk.code + ' · ' : '') + (tk.title || 'Objective'))}</span>
+                <span class="shrink-0 font-semibold ${tk.status === 'Completed' ? 'text-emerald-700' : 'text-amber-700'}">${esc(tk.status || 'Pending')} (${tk.progress ?? 0}%)</span>
+              </div>
+            `).join('')
+          : `<div class="muted">No Objective entries yet</div>`;
+      }
+      const barO = document.getElementById('bar-objective');
+      if (barO) barO.style.width = objPct + '%';
+
+      const approvedCount = ap.filter(x => ['Approved', 'Completed'].includes(x.status)).length;
+      const pendingApCount = ap.filter(x => x.status === 'Pending').length;
+      const rejectedApCount = ap.filter(x => x.status === 'Rejected').length;
+      const approvalRate = ap.length ? Math.round((approvedCount / ap.length) * 100) : 0;
+
+      setText('k-approvals', ap.length);
+      setText('k-approval-rate', approvalRate + '% Approved');
+      setText('k-approved', approvedCount);
+      setText('k-pend-approval', pendingApCount);
+      setText('k-rej-approval', rejectedApCount);
+
+      const paidCount = led.filter(x => Boolean(x.isPaid || x.status === 'Paid')).length;
+      const unpaidCount = led.length - paidCount;
+      const incEntries = led.filter(x => x.category === 'Income').length;
+      const expEntries = led.length - incEntries;
+      const paidRate = led.length ? Math.round((paidCount / led.length) * 100) : 0;
+
+      setText('k-ledger-total', led.length);
+      setText('k-ledger-paid-rate', paidRate + '% Paid');
+      setText('k-ledger-paid', paidCount);
+      setText('k-ledger-unpaid', unpaidCount);
+      setText('k-ledger-inc-cnt', incEntries);
+      setText('k-ledger-exp-cnt', expEntries);
+
+      /* Section 2: Attendance */
+      const totalStaffCount = (data.members || []).length;
+      const windowDays = getReportingDaysCount();
+
+      const leaveRows = att.filter(x => (x.recordType || x.status) === 'Leave');
+      const lateRows = att.filter(x => (x.recordType || x.status) === 'Late');
+      const unpaidRows = att.filter(x => (x.recordType || x.status) === 'Unpaid Leave');
+      const absentRows = att.filter(x => (x.recordType || x.status) === 'Absent');
+
+      const uniqueLeaveStaffCount = new Set(leaveRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueLateStaffCount = new Set(lateRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueUnpaidStaffCount = new Set(unpaidRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+      const uniqueAbsentStaffCount = new Set(absentRows.map(x => (x.name || '').trim()).filter(Boolean)).size;
+
+      const leaveDays = leaveRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const lateTimes = lateRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const unpaidDays = unpaidRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+      const absentDays = absentRows.reduce((s, x) => s + (Number(x.duration) || 1), 0);
+
+      const leaveDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueLeaveStaffCount / totalStaffCount) * 100) : 0;
+      const lateDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueLateStaffCount / totalStaffCount) * 100) : 0;
+      const unpaidDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueUnpaidStaffCount / totalStaffCount) * 100) : 0;
+      const absentDeptPct = totalStaffCount > 0 ? Math.min(100, (uniqueAbsentStaffCount / totalStaffCount) * 100) : 0;
+
+      setText('k-leave-count', uniqueLeaveStaffCount);
+      setText('k-leave-days', leaveDays);
+      setText('k-leave-dept-pct', formatPct(leaveDeptPct) + ' Staff');
+      setText('k-leave-impact-text', formatPct(leaveDeptPct));
+      setText('k-leave-staff-ratio', `${uniqueLeaveStaffCount} / ${totalStaffCount} staff`);
+      const bLeave = document.getElementById('bar-att-leave');
+      if (bLeave) bLeave.style.width = leaveDeptPct + '%';
+
+      setText('k-late-times', lateTimes);
+      setText('k-late-count', uniqueLateStaffCount);
+      setText('k-late-dept-pct', formatPct(lateDeptPct) + ' Staff');
+      setText('k-late-impact-text', formatPct(lateDeptPct));
+      setText('k-late-staff-ratio', `${uniqueLateStaffCount} / ${totalStaffCount} staff`);
+      const bLate = document.getElementById('bar-att-late');
+      if (bLate) bLate.style.width = lateDeptPct + '%';
+
+      setText('k-unpaid-count', uniqueUnpaidStaffCount);
+      setText('k-unpaid-days', unpaidDays);
+      setText('k-unpaid-dept-pct', formatPct(unpaidDeptPct) + ' Staff');
+      setText('k-unpaid-impact-text', formatPct(unpaidDeptPct));
+      setText('k-unpaid-staff-ratio', `${uniqueUnpaidStaffCount} / ${totalStaffCount} staff`);
+      const bUnpaid = document.getElementById('bar-att-unpaid');
+      if (bUnpaid) bUnpaid.style.width = unpaidDeptPct + '%';
+
+      setText('k-absent-count', uniqueAbsentStaffCount);
+      setText('k-absent-days', absentDays);
+      setText('k-absent-dept-pct', formatPct(absentDeptPct) + ' Staff');
+      setText('k-absent-impact-text', formatPct(absentDeptPct));
+      setText('k-absent-staff-ratio', `${uniqueAbsentStaffCount} / ${totalStaffCount} staff`);
+      const bAbsent = document.getElementById('bar-att-absent');
+      if (bAbsent) bAbsent.style.width = absentDeptPct + '%';
+
+      setText('att-team-size', totalStaffCount);
+      setText('att-per-staff-pct', totalStaffCount > 0 ? formatPct(100 / totalStaffCount) : '0%');
+      setText('att-window-days', windowDays);
+      setText('att-total-exceptions', att.length);
+
+      const catNames = [...new Set([...(data.leaveCategories || []), ...leaveRows.map(x => x.category).filter(Boolean)])];
+      const catColors = ['bg-amber-500', 'bg-indigo-500', 'bg-emerald-500', 'bg-orange-500', 'bg-sky-500', 'bg-violet-500'];
+      const catBarsEl = document.getElementById('leave-category-bars');
+      if (catBarsEl) {
+        catBarsEl.innerHTML = catNames.map((cat, idx) => {
+          const rows = leaveRows.filter(r => (r.category || 'Uncategorized') === cat);
+          const uniqueStaffInCat = new Set(rows.map(r => (r.name || '').trim()).filter(Boolean)).size;
+          const days = rows.reduce((s, r) => s + (Number(r.duration) || 1), 0);
+          const staffPct = totalStaffCount > 0 ? Math.min(100, (uniqueStaffInCat / totalStaffCount) * 100) : 0;
+          return `
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-700">${esc(cat)}</span>
+                <span class="text-slate-600">
+                  <b>${uniqueStaffInCat}</b> staff (${rows.length} logs · ${days} d) · <b class="text-indigo-700">${formatPct(staffPct)}</b> of Team
+                </span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${catColors[idx % catColors.length]} transition-all duration-300" style="width:${staffPct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p class="muted">No leave categories configured.</p>';
+      }
+
+      drawChart('attendanceChart', 'doughnut', ['Leave (Staff)', 'Late (Staff)', 'Unpaid Leave (Staff)', 'Absent (Staff)'], [uniqueLeaveStaffCount, uniqueLateStaffCount, uniqueUnpaidStaffCount, uniqueAbsentStaffCount], ['#f59e0b', '#6366f1', '#f97316', '#f43f5e']);
+
+      /* Section 3: Channel Holds & Particular Exposure */
+      const chInc = inc.filter(x => (x.subType || 'Channel') === 'Channel');
+      const ptInc = inc.filter(x => (x.subType || 'Channel') === 'Particular');
+      const chActive = chInc.filter(isActiveIncidentStatus);
+      const ptActive = ptInc.filter(isActiveIncidentStatus);
+      const chClosed = chInc.filter(isIncidentRowClosed);
+      const ptClosed = ptInc.filter(isIncidentRowClosed);
+
+      const bankCount = (data.bankAccounts || []).length;
+      const partCount = (data.particulars || []).length;
+      const chOpenQty = chActive.reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+      const ptOpenQty = ptActive.reduce((s, x) => s + (Math.max(1, Number(x.qty) || 1)), 0);
+
+      const chIncPct = bankCount > 0 ? Math.min(100, (chActive.length / bankCount) * 100) : 0;
+      const chHealthyPct = bankCount > 0 ? Math.max(0, 100 - chIncPct) : 0;
+
+      const ptIncPct = partCount > 0 ? Math.min(100, (ptActive.length / partCount) * 100) : 0;
+      const ptClearedPct = partCount > 0 ? Math.max(0, 100 - ptIncPct) : 0;
+
+      setText('k-off-assets-pct', formatPct(chHealthyPct));
+      setText('k-off-inc-pct', formatPct(chIncPct));
+      setText('k-off-assets-count', bankCount);
+      setText('k-off-inc-active-qty', chOpenQty);
+      setText('k-off-inc-active-count', chActive.length);
+
+      setText('k-veh-assets-pct', formatPct(ptClearedPct));
+      setText('k-veh-inc-pct', formatPct(ptIncPct));
+      setText('k-veh-assets-count', partCount);
+      setText('k-veh-inc-active-qty', ptOpenQty);
+      setText('k-veh-inc-active-count', ptActive.length);
+
+      setText('btn-off-res-count', chClosed.length);
+      setText('btn-veh-res-count', ptClosed.length);
+
+      /* Section 4: Department & Particular Income / Expense Summary */
+      const totalIncome = led.filter(x => x.category === 'Income').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const totalExpense = led.filter(x => x.category !== 'Income').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const paidIncome = led.filter(x => x.category === 'Income' && (x.isPaid || x.status === 'Paid')).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const paidExpense = led.filter(x => x.category !== 'Income' && (x.isPaid || x.status === 'Paid')).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const unpaidAmount = led.filter(x => !(x.isPaid || x.status === 'Paid')).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const netBalance = totalIncome - totalExpense;
+
+      const allRegisteredNames = [...new Set([...(data.departments || []), ...(data.particulars || [])])];
+      const activeNames = [...new Set([
+        ...led.map(x => x.department).filter(Boolean),
+        ...led.map(x => x.particular).filter(Boolean)
+      ])];
+
+      setText('k-fin-active-items', activeNames.length);
+      setText('k-fin-registered-items', allRegisteredNames.length);
+      setText('k-fin-total-income', totalIncome.toLocaleString());
+      setText('k-fin-paid-income', paidIncome.toLocaleString());
+      setText('k-fin-total-expense', totalExpense.toLocaleString());
+      setText('k-fin-paid-expense', paidExpense.toLocaleString());
+      setText('k-fin-net-balance', netBalance.toLocaleString());
+      setText('k-fin-unpaid-amount', unpaidAmount.toLocaleString());
+
+      drawFinanceByItemChart(led);
+      renderKeyActionItems(t);
+
+      /* Supplementary Charts */
+      const done = t.filter(x => x.status === 'Completed').length;
+      const active = t.filter(x => x.status === 'In Progress').length;
+      const pending = t.filter(x => x.status === 'Pending').length;
+      const overdue = t.filter(x => x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+      drawChart('taskChart', 'doughnut', ['Completed', 'In Progress', 'Pending', 'Overdue'], [done, active, pending, overdue], ['#10b981', '#6366f1', '#f59e0b', '#f43f5e']);
+      drawOperationalChart();
+    }
+
+    function drawFinanceByItemChart(ledRows) {
+      const items = [];
+      (data.departments || []).forEach(name => {
+        const rows = ledRows.filter(x => x.department === name);
+        const incAmt = rows.filter(r => r.category === 'Income').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const expAmt = rows.filter(r => r.category !== 'Income').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        items.push({ name, kind: 'Department', count: rows.length, income: incAmt, expense: expAmt });
+      });
+      (data.particulars || []).forEach(name => {
+        const rows = ledRows.filter(x => x.particular === name);
+        const incAmt = rows.filter(r => r.category === 'Income').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const expAmt = rows.filter(r => r.category !== 'Income').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        items.push({ name, kind: 'Particular', count: rows.length, income: incAmt, expense: expAmt });
+      });
+
+      const tbody = document.getElementById('finance-summary-table');
+      if (tbody) {
+        if (!items.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">No Departments or Particulars registered yet.</td></tr>`;
+        } else {
+          const sorted = [...items].sort((a, b) => (b.income + b.expense) - (a.income + a.expense));
+          tbody.innerHTML = sorted.map(it => {
+            const net = it.income - it.expense;
+            return `
+              <tr class="border-t hover:bg-slate-50/70">
+                <td class="p-2.5 font-semibold text-slate-800">${esc(it.name)}</td>
+                <td class="p-2.5"><span class="tag ${it.kind === 'Department' ? 'bg-indigo-50 text-indigo-700' : 'bg-sky-50 text-sky-700'}">${esc(it.kind)}</span></td>
+                <td class="p-2.5 text-right">${it.count}</td>
+                <td class="p-2.5 text-right font-semibold text-emerald-700">${it.income.toLocaleString()}</td>
+                <td class="p-2.5 text-right font-semibold text-rose-700">${it.expense.toLocaleString()}</td>
+                <td class="p-2.5 text-right font-bold ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${net.toLocaleString()}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      const labels = items.length ? items.map(x => x.name) : ['No Items'];
+      const incSeries = items.length ? items.map(x => x.income) : [0];
+      const expSeries = items.length ? items.map(x => x.expense) : [0];
+
+      if (charts.financeByItemChart) charts.financeByItemChart.destroy();
+      const canvas = document.getElementById('financeByItemChart');
+      if (!canvas) return;
+      charts.financeByItemChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Income', data: incSeries, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Expense', data: expSeries, backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: {
+            x: { title: { display: true, text: 'Department / Particular' } },
+            y: { beginAtZero: true, title: { display: true, text: 'Amount' } }
+          }
+        }
+      });
+    }
+
+    function renderKeyActionItems(tasksList) {
+      const totalTasks = tasksList.length;
+      const doneTasks = tasksList.filter(x => x.status === 'Completed').length;
+      const overdueTasks = tasksList.filter(x => x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+      const overallPct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+      setText('ka-total-tasks', totalTasks);
+      setText('ka-done-tasks', doneTasks);
+      setText('ka-overdue-tasks', overdueTasks);
+      setText('ka-overall-pct', overallPct + '%');
+
+      const ownerNames = [...new Set([
+        ...(data.members || []).map(m => m.name).filter(Boolean),
+        ...tasksList.map(x => x.owner).filter(Boolean)
+      ])];
+
+      const tbody = document.getElementById('key-actions-staff-table');
+      if (!tbody) return;
+
+      if (!ownerNames.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No team members or tasks recorded for the selected date range.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = ownerNames.map(owner => {
+        const memberObj = (data.members || []).find(m => m.name === owner);
+        const myTasks = tasksList.filter(x => x.owner === owner);
+        const assigned = myTasks.length;
+        const completed = myTasks.filter(x => x.status === 'Completed').length;
+        const overdue = myTasks.filter(x => x.status === 'Overdue' || (x.due && x.due < today() && x.status !== 'Completed')).length;
+        const activeOrPending = Math.max(0, assigned - completed - overdue);
+        const completionPct = assigned > 0 ? Math.round((completed / assigned) * 100) : 0;
+        const barColor = completionPct >= 80 ? 'bg-emerald-500' : completionPct >= 50 ? 'bg-indigo-600' : 'bg-amber-500';
+
+        const deliverablesHtml = myTasks.length
+          ? `<div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">` + myTasks.map(tk => {
+              const isLate = tk.status === 'Overdue' || (tk.due && tk.due < today() && tk.status !== 'Completed');
+              const badgeCls = tk.status === 'Completed'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : isLate
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200';
+              const statusText = tk.status === 'Completed' ? 'Done (100%)' : isLate ? `Overdue (${tk.due || ''})` : `${tk.status} (${tk.progress || 0}%)`;
+              return `
+                <div class="flex items-start justify-between gap-2 text-[11px] bg-slate-50/90 rounded-lg px-2 py-1 border border-slate-100">
+                  <span class="font-medium text-slate-800">${esc(tk.code ? tk.code + ' · ' : '')}${esc(tk.title)}</span>
+                  <span class="px-1.5 py-0.5 rounded border font-semibold whitespace-nowrap ${badgeCls}">${esc(statusText)}</span>
+                </div>
+              `;
+            }).join('') + `</div>`
+          : `<span class="muted">No tasks assigned in this period</span>`;
+
+        return `
+          <tr class="border-t align-top hover:bg-slate-50/70">
+            <td class="p-3">
+              <div class="font-bold text-slate-900">${esc(owner)}</div>
+              <div class="muted">${esc(memberObj?.role || 'Staff Member')}</div>
+            </td>
+            <td class="p-3 text-center font-bold text-slate-800">${assigned}</td>
+            <td class="p-3 text-center font-bold text-emerald-700">${completed}</td>
+            <td class="p-3 text-center font-semibold text-indigo-700">${activeOrPending}</td>
+            <td class="p-3 text-center">${overdue > 0 ? `<span class="tag bg-rose-50 text-rose-700">${overdue} Overdue</span>` : `<span class="text-slate-400 font-semibold">0</span>`}</td>
+            <td class="p-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <b class="text-slate-900">${completionPct}%</b>
+                <span class="muted">${completed}/${assigned}</span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} transition-all duration-300" style="width:${completionPct}%"></div>
+              </div>
+            </td>
+            <td class="p-3">${deliverablesHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function drawOperationalChart() {
+      const inc = filtered('incidents');
+      const led = filtered('ledger');
+      const departments = [...new Set([...inc.map(x => x.department).filter(Boolean), ...led.map(x => x.department).filter(Boolean)])];
+      const incCounts = departments.map(d => inc.filter(x => x.department === d).length);
+      const ledCounts = departments.map(d => led.filter(x => x.department === d).length);
+      if (charts.opsChart) charts.opsChart.destroy();
+      const canvas = document.getElementById('opsChart');
+      if (!canvas) return;
+      charts.opsChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: departments,
+          datasets: [
+            { label: 'Exposure / Hold Issues', data: incCounts, backgroundColor: '#ef4444', borderWidth: 0, borderRadius: 6 },
+            { label: 'Payment Entries', data: ledCounts, backgroundColor: '#22c55e', borderWidth: 0, borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: {
+            x: { title: { display: true, text: 'Department' } },
+            y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Record Count' } }
+          }
+        }
+      });
+    }
+
+    function drawChart(id, type, labels, values, colors = ['#10b981', '#6366f1', '#f59e0b', '#f43f5e', '#0ea5e9']) {
+      if (charts[id]) charts[id].destroy();
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      charts[id] = new Chart(canvas, {
+        type,
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, borderRadius: 6 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: type === 'doughnut' ? 'bottom' : 'top' } },
+          scales: type === 'bar' ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : {}
+        }
+      });
+    }
+
+    /* Modals */
+    function detailTable(title, rows, cols, extraSummary = '', modalTabsHtml = '') {
+      const head = cols.map(c => `<th class="text-left p-2.5 bg-slate-50 font-semibold text-slate-700">${esc(c[1])}</th>`).join('');
+      const body = rows.map(x => `<tr class="border-t hover:bg-slate-50/70">${cols.map(c => `<td class="p-2.5 align-top">${c[3] ? c[2](x) : esc(c[2](x) ?? '—')}</td>`).join('')}</tr>`).join('') || `<tr><td class="p-6 text-center text-slate-400" colspan="${cols.length}">No matching records for this view and date range.</td></tr>`;
+
+      setText('detail-title', title);
+      setText('detail-subtitle', `${rows.length} record(s)${extraSummary ? ' · ' + extraSummary : ''} · Based on active date filter`);
+
+      const tabsWrap = document.getElementById('detail-modal-tabs');
+      if (tabsWrap) {
+        if (modalTabsHtml) {
+          tabsWrap.innerHTML = modalTabsHtml;
+          tabsWrap.classList.remove('hidden');
+        } else {
+          tabsWrap.innerHTML = '';
+          tabsWrap.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('detail-content').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeKpiDetail() {
+      document.getElementById('detail-modal')?.classList.add('hidden');
+    }
+
+    function showResolvedIncidentsModal(subType) {
+      showIncidentModalByState(subType, 'closed');
+    }
+
+    function showIncidentModalByState(subType, state) {
+      const allSubRows = filtered('incidents').filter(x => (x.subType || 'Channel') === subType);
+      const activeRows = allSubRows.filter(isActiveIncidentStatus);
+      const closedRows = allSubRows.filter(isIncidentRowClosed);
+
+      const tabsHtml = `
+        <button type="button" onclick="showIncidentModalByState('${subType}','open')" class="px-3 py-1.5 rounded-md text-xs font-semibold ${state === 'open' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white/60'}">
+          Open Issues (${activeRows.length})
+        </button>
+        <button type="button" onclick="showIncidentModalByState('${subType}','closed')" class="px-3 py-1.5 rounded-md text-xs font-semibold ${state === 'closed' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white/60'}">
+          Closed History (${closedRows.length})
+        </button>
+      `;
+
+      if (state === 'open') {
+        detailTable(
+          `${subType} — Open Issues`,
+          activeRows,
+          [
+            ['Date', 'Date', x => x.date],
+            ['Title', 'Title', x => x.title],
+            ['Item', subType === 'Particular' ? 'Particular' : 'Channel', x => x.type],
+            ['Dept', 'Department', x => x.department || '—'],
+            ['Qty', 'Qty', x => x.qty ?? 1],
+            ['Status', 'Status', x => statusTag(x.status), true],
+            ['Notes', 'Notes', x => x.notes || '—']
+          ],
+          '',
+          tabsHtml
+        );
+      } else {
+        const actSum = closedRows.reduce((s, x) => s + (Number(x.actualCost) || 0), 0);
+        detailTable(
+          `${subType} — Closed History`,
+          closedRows,
+          [
+            ['Date', 'Date', x => x.date],
+            ['Title', 'Title', x => x.title],
+            ['Item', subType === 'Particular' ? 'Particular' : 'Channel', x => x.type],
+            ['Dept', 'Department', x => x.department || '—'],
+            ['Qty', 'Qty', x => x.qty ?? 1],
+            ['Act', 'Actual Cost', x => x.actualCost !== null && x.actualCost !== undefined ? Number(x.actualCost).toLocaleString() : '—'],
+            ['Notes', 'Notes', x => x.notes || '—']
+          ],
+          `Total Actual Cost: ${actSum.toLocaleString()}`,
+          tabsHtml
+        );
+      }
+    }
+
+    function showKpiDetail(kind) {
+      if (kind === 'incidents_channel') { showIncidentModalByState('Channel', 'open'); return; }
+      if (kind === 'incidents_particular') { showIncidentModalByState('Particular', 'open'); return; }
+
+      const taskCols = [
+        ['Code', 'ID', x => x.code],
+        ['Task', 'Task / Deliverable', x => x.title],
+        ['Owner', 'Assigned Member', x => x.owner],
+        ['Due', 'Due Date', x => x.due],
+        ['Progress', 'Progress', x => x.progress + '%'],
+        ['Status', 'Status', x => statusTag(x.status), true],
+        ['Notes', 'Notes', x => x.notes]
+      ];
+      const attCols = [
+        ['Staff', 'Staff Name', x => x.name],
+        ['Type', 'Record Type', x => x.recordType || x.status],
+        ['Category', 'Leave Category', x => x.category || '—'],
+        ['From', 'From Date', x => x.from || x.date],
+        ['To', 'To Date', x => x.to || x.date],
+        ['Duration', 'Duration', x => x.duration ?? 1],
+        ['Remarks', 'Remarks', x => x.notes]
+      ];
+      const ledgerCols = [
+        ['Date', 'Date', x => x.date],
+        ['Rec', 'Recipient', x => x.recipient],
+        ['Dept', 'Department', x => x.department],
+        ['Part', 'Particular', x => x.particular],
+        ['Cat', 'Category', x => x.category],
+        ['Amt', 'Amount', x => Number(x.amount || 0).toLocaleString()],
+        ['Status', 'Status', x => statusTag(x.isPaid || x.status === 'Paid' ? 'Paid' : 'Unpaid'), true],
+        ['ActDt', 'Actual Date', x => x.actualDate || '—'],
+        ['Method', 'Cash / Bank', x => x.paymentMethod || '—']
+      ];
+
+      const map = {
+        tasks_routine: ['Daily / Routine Tasks', filtered('tasks').filter(x => (x.type || 'Routine Task') === 'Routine Task'), taskCols],
+        tasks_objective: [
+          'Objective Tasks & Goals',
+          [
+            ...filtered('tasks').filter(x => x.type === 'Objective Task'),
+            ...filtered('objectives')
+              .filter(o => !filtered('tasks').some(tk => tk.type === 'Objective Task' && tk.objective === o.id))
+              .map(o => ({
+                code: o.code || 'GOAL',
+                title: o.title,
+                owner: 'Objectives & Goals',
+                due: o.target || o.start || '—',
+                progress: o.status === 'Completed' ? 100 : (Number(o.progress) || 0),
+                status: o.status || 'Pending',
+                notes: `Priority: ${o.priority || 'Medium'}`
+              }))
+          ],
+          taskCols
+        ],
+        ledger_all: ['Payment & Financial Ledger', filtered('ledger'), ledgerCols],
+        attendance: ['All Attendance & Duty Exceptions', filtered('attendance'), attCols],
+        attendance_leave: ['Leave Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Leave'), attCols],
+        attendance_late: ['Late Arrival Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Late'), attCols],
+        attendance_unpaid: ['Unpaid Leave Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Unpaid Leave'), attCols],
+        attendance_absent: ['Absent Records', filtered('attendance').filter(x => (x.recordType || x.status) === 'Absent'), attCols],
+        approvals: ['MD Decisions & Approvals', filtered('approvals'), [
+          ['Request', 'Request / Decision', x => x.title],
+          ['Category', 'Category', x => x.category],
+          ['Owner', 'Department / Requester', x => x.owner],
+          ['Date', 'Date', x => x.date],
+          ['Status', 'Decision', x => statusTag(x.status), true],
+          ['Remarks', 'Remarks', x => x.notes]
+        ]]
+      };
+      const d = map[kind];
+      if (d) detailTable(d[0], d[1], d[2], '');
+    }
+
+    function exportCSV() {
+      const rows = [['Record Type', 'ID', 'Date', 'Recipient / Title', 'Department', 'Particular', 'Category', 'Amount', 'Status', 'Actual Date', 'Method', 'Notes']];
+      (data.ledger || []).forEach(x => rows.push(['ledger', x.id, x.date, x.recipient, x.department, x.particular, x.category, x.amount, x.status, x.actualDate || '', x.paymentMethod || '', x.notes || '']));
+      const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+      download(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), 'payment_department_dashboard.csv');
+    }
+
+    function backupJSON() {
+      download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'payment_department_backup.json');
+    }
+
+    function download(blob, name) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    /* Initialization */
+    setval('obj-start', today());
+    setval('obj-end', today());
+    ['led-date', 'task-date', 'task-due', 'att-from', 'att-to', 'inc-date', 'ap-date'].forEach(id => setval(id, today()));
+
+    applyPreset();
+    populateLedgerDropdowns();
+    populateTaskOwners();
+    populateObjectiveOptions();
+    updateTaskType();
+    updateTaskProgressControls();
+    populateAttendanceStaff();
+    renderLeaveCategories();
+    toggleAttendanceCategory();
+    switchIncidentSubTab('Channel');
+    updateStorage();
+    render();
+    if (window.lucide) lucide.createIcons();
+  </script>
+    <script>
+  window.addEventListener('message', (event) => {
+    const msg = event.data || {};
+
+    // Hide tabs 2, 3, 5 for Staff role while keeping design intact
+    if (msg.type === 'APPLY_ROLE_TABS' && msg.role === 'Staff') {
+      const hideNums = msg.hideTabs || [2, 3, 5];
+      const candidateTabs = document.querySelectorAll('[data-tab], .tab, .nav-tab, button');
+      candidateTabs.forEach((el) => {
+        const txt = (el.textContent || '').trim();
+        hideNums.forEach((n) => {
+          if (txt.startsWith(n + '.') || txt.startsWith(n + ' ') || el.dataset.tab === String(n)) {
+            el.style.display = 'none';
+          }
+        });
+      });
+    }
+
+    // Receive live data from server
+    if (msg.type === 'PORTAL_SYNC') {
+      window.__PORTAL_CONTEXT__ = msg;
+      window.dispatchEvent(new CustomEvent('portal-data-synced', { detail: msg }));
+    }
+  });
+
+  // Helper function inside dashboard when HOD/Management saves data:
+  // window.saveToPortal('Administration', { id: '...', title: '...' });
+  window.saveToPortal = function(department, item, mode = 'upsert') {
+    window.parent.postMessage({
+      type: 'SAVE_DEPT_DATA',
+      department,
+      item,
+      mode
+    }, '*');
+  };
+</script>
+</body>
+</html>

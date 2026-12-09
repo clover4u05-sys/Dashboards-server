@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Department Operations Portal</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+
+    /* Login Screen */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+    }
+    .login-card h2 { margin: 0 0 6px; font-size: 20px; }
+    .login-card p { margin: 0 0 20px; font-size: 13px; color: #64748b; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 14px;
+    }
+    .btn {
+      border: none;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: #2563eb; color: #fff; width: 100%; justify-content: center; padding: 10px; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .error-text { color: #dc2626; font-size: 13px; margin-top: 8px; min-height: 18px; }
+
+    /* App Shell */
+    #app-screen { display: none; height: 100vh; flex-direction: column; }
+    .topbar {
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    /* Department Tab Bar */
+    .dept-tabbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dept-tab {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dept-tab.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .dept-tab[data-tab-index="2"],
+    .dept-tab[data-tab-index="3"],
+    .dept-tab[data-tab-index="5"] {
+      /* Staff role will get .staff-hidden class */
+    }
+    .staff-hidden { display: none !important; }
+
+    /* Frame Container */
+    .frame-wrap {
+      flex: 1;
+      position: relative;
+      background: #fff;
+    }
+    iframe#dash-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Account Settings Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 960px;
+      max-height: 88vh;
+      overflow-y: auto;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .register-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      background: #f8fafc;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 18px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; }
+    td input, td select { padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 5px; width: 100%; }
+    .toggle-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .toggle-on { background: #16a34a; color: #fff; }
+    .toggle-off { background: #94a3b8; color: #fff; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <form class="login-card" id="login-form">
+      <h2>Dashboard Login</h2>
+      <p>သက်ဆိုင်ရာ Account ဖြင့် ဝင်ရောက်ပါ</p>
+      <div class="form-group">
+        <label for="login-username">Username</label>
+        <input id="login-username" type="text" required autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn btn-primary">Login</button>
+      <div id="login-error" class="error-text"></div>
+    </form>
+  </div>
+
+  <!-- MAIN APP SCREEN -->
+  <div id="app-screen">
+    <header class="topbar">
+      <div class="brand-info">
+        <strong>Operations Portal</strong>
+        <span class="badge" id="user-badge">User</span>
+        <span class="badge"><span class="live-dot"></span> Live Sync Active</span>
+        <span class="badge" id="last-sync-text">Sync: Ready</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-secondary btn-sm" id="open-settings-btn">Account Setting</button>
+        <button class="btn btn-danger btn-sm" id="logout-btn">Logout</button>
+      </div>
+    </header>
+
+    <!-- Department Tab Bar -->
+    <nav class="dept-tabbar" id="dept-tabbar">
+      <button class="dept-tab" data-tab-index="1" data-dept="Administration" data-src="/AdministrationDashboard.html">1. Administration</button>
+      <button class="dept-tab" data-tab-index="2" data-dept="HR" data-src="/HRDashboard.html">2. HR</button>
+      <button class="dept-tab" data-tab-index="3" data-dept="Payment" data-src="/PaymentDashboard.html">3. Payment</button>
+      <button class="dept-tab" data-tab-index="4" data-mode="overview">4. All Dept Overview</button>
+      <button class="dept-tab" data-tab-index="5" data-mode="accounts">5. Account Setting</button>
+    </nav>
+
+    <main class="frame-wrap">
+      <iframe id="dash-frame" src="about:blank"></iframe>
+    </main>
+  </div>
+
+  <!-- ACCOUNT SETTING & REGISTER MODAL -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Account Setting & Register</h3>
+        <button class="btn btn-secondary btn-sm" id="close-settings-btn">Close</button>
+      </div>
+
+      <!-- Register New User (Management only) -->
+      <div id="register-section">
+        <h4>Register New Account</h4>
+        <form class="register-grid" id="register-form">
+          <div>
+            <label>Username</label>
+            <input type="text" id="reg-username" required />
+          </div>
+          <div>
+            <label>Name</label>
+            <input type="text" id="reg-name" required />
+          </div>
+          <div>
+            <label>Role</label>
+            <select id="reg-role">
+              <option value="Staff">Staff</option>
+              <option value="HOD">HOD</option>
+              <option value="Management">Management</option>
+            </select>
+          </div>
+          <div>
+            <label>Department</label>
+            <select id="reg-dept">
+              <option value="Administration">Administration</option>
+              <option value="HR">HR</option>
+              <option value="Payment">Payment</option>
+              <option value="ALL">ALL</option>
+            </select>
+          </div>
+          <div>
+            <label>Password</label>
+            <input type="text" id="reg-password" required />
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">Register</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Users Table -->
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Department</th>
+            <th>Password</th>
+            <th>Access</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('portal_token') || '',
+      user: null,
+      activeDept: 'Administration',
+      eventSource: null
+    };
+
+    const loginScreen = document.getElementById('login-screen');
+    const appScreen = document.getElementById('app-screen');
+    const loginForm = document.getElementById('login-form');
+    const loginError = document.getElementById('login-error');
+    const dashFrame = document.getElementById('dash-frame');
+    const settingsModal = document.getElementById('settings-modal');
+
+    function authHeaders() {
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + state.token
+      };
+    }
+
+    async function loadMe() {
+      if (!state.token) return false;
+      const res = await fetch('/api/me', { headers: authHeaders() });
+      if (!res.ok) {
+        state.token = '';
+        localStorage.removeItem('portal_token');
+        return false;
+      }
+      const data = await res.json();
+      state.user = data.user;
+      return true;
+    }
+
+    function applyRolePermissions() {
+      const u = state.user;
+      document.getElementById('user-badge').textContent =
+        `${u.name} (${u.role} · ${u.department})`;
+
+      const tabs = Array.from(document.querySelectorAll('.dept-tab'));
+      tabs.forEach((t) => {
+        t.classList.remove('staff-hidden', 'active');
+        const idx = Number(t.dataset.tabIndex);
+        const dept = t.dataset.dept;
+
+        if (u.role === 'Staff') {
+          // Staff: hide tabs 2, 3, 5 and only allow own department
+          if ([2, 3, 5].includes(idx)) {
+            t.classList.add('staff-hidden');
+          }
+          if (dept && dept !== u.department) {
+            t.classList.add('staff-hidden');
+          }
+        } else if (u.role === 'HOD') {
+          // HOD: full tabs available; restrict other department tabs if desired
+          if (dept && dept !== u.department) {
+            t.classList.add('staff-hidden');
+          }
+        }
+      });
+
+      document.getElementById('register-section').style.display =
+        u.role === 'Management' ? 'block' : 'none';
+
+      // Select initial department based on role
+      const defaultDept = u.role === 'Management' ? 'Administration' : u.department;
+      selectDepartmentTab(defaultDept);
+    }
+
+    async function selectDepartmentTab(dept) {
+      state.activeDept = dept;
+      const tabs = Array.from(document.querySelectorAll('.dept-tab'));
+      tabs.forEach((t) => {
+        t.classList.toggle('active', t.dataset.dept === dept);
+      });
+
+      const targetTab = tabs.find((t) => t.dataset.dept === dept);
+      if (!targetTab) return;
+
+      const src = targetTab.dataset.src;
+      const res = await fetch(`/api/data/${encodeURIComponent(dept)}`, {
+        headers: authHeaders()
+      });
+      const payload = res.ok ? await res.json() : { canEdit: false, data: { records: [] } };
+
+      const syncPayload = {
+        type: 'PORTAL_SYNC',
+        user: state.user,
+        department: dept,
+        canEdit: payload.canEdit,
+        records: payload.data.records || [],
+        updatedAt: payload.data.updatedAt
+      };
+
+      const currentFramePath = new URL(dashFrame.src || 'about:blank', location.origin).pathname;
+      if (currentFramePath !== src) {
+        dashFrame.onload = () => {
+          dashFrame.contentWindow.postMessage(syncPayload, '*');
+          // Also ask child dashboard to hide tab indices 2, 3, 5 if Staff
+          dashFrame.contentWindow.postMessage(
+            { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3, 5] },
+            '*'
+          );
+        };
+        dashFrame.src = src;
+      } else {
+        dashFrame.contentWindow.postMessage(syncPayload, '*');
+        dashFrame.contentWindow.postMessage(
+          { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3, 5] },
+          '*'
+        );
+      }
+    }
+
+    // Listen for edits coming back from a dashboard iframe and push to server
+    window.addEventListener('message', async (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'SAVE_DEPT_DATA') {
+        const dept = msg.department || state.activeDept;
+        const res = await fetch(`/api/data/${encodeURIComponent(dept)}`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            mode: msg.mode || 'upsert',
+            item: msg.item,
+            records: msg.records
+          })
+        });
+        const out = await res.json();
+        if (!res.ok) {
+          alert(out.error || 'Save failed');
+        }
+      }
+    });
+
+    function connectSSE() {
+      if (state.eventSource) state.eventSource.close();
+      const es = new EventSource('/api/stream');
+      state.eventSource = es;
+
+      es.addEventListener('data-updated', async (e) => {
+        const info = JSON.parse(e.data);
+        document.getElementById('last-sync-text').textContent =
+          `Updated: ${info.department} (${info.updatedBy || 'user'})`;
+        if (info.department === state.activeDept) {
+          await selectDepartmentTab(state.activeDept);
+        }
+      });
+
+      es.addEventListener('users-updated', () => {
+        if (settingsModal.classList.contains('open')) {
+          renderUsersTable();
+        }
+      });
+    }
+
+    async function renderUsersTable() {
+      const res = await fetch('/api/users', { headers: authHeaders() });
+      if (!res.ok) return;
+      const { users } = await res.json();
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = '';
+
+      const isMgmt = state.user.role === 'Management';
+
+      users.forEach((u) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input data-field="username" value="${u.username}" ${isMgmt ? '' : 'disabled'} /></td>
+          <td><input data-field="name" value="${u.name}" /></td>
+          <td>
+            <select data-field="role" ${isMgmt ? '' : 'disabled'}>
+              <option value="Management" ${u.role === 'Management' ? 'selected' : ''}>Management</option>
+              <option value="HOD" ${u.role === 'HOD' ? 'selected' : ''}>HOD</option>
+              <option value="Staff" ${u.role === 'Staff' ? 'selected' : ''}>Staff</option>
+            </select>
+          </td>
+          <td>
+            <select data-field="department" ${isMgmt ? '' : 'disabled'}>
+              <option value="ALL" ${u.department === 'ALL' ? 'selected' : ''}>ALL</option>
+              <option value="Administration" ${u.department === 'Administration' ? 'selected' : ''}>Administration</option>
+              <option value="HR" ${u.department === 'HR' ? 'selected' : ''}>HR</option>
+              <option value="Payment" ${u.department === 'Payment' ? 'selected' : ''}>Payment</option>
+            </select>
+          </td>
+          <td><input data-field="password" type="text" value="${u.password}" /></td>
+          <td>
+            <button type="button" class="toggle-pill ${u.access ? 'toggle-on' : 'toggle-off'}" data-access="${u.access ? '1' : '0'}" ${isMgmt ? '' : 'disabled'}>
+              ${u.access ? 'ON' : 'OFF'}
+            </button>
+          </td>
+          <td style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm save-user-btn">Save</button>
+            ${isMgmt ? '<button type="button" class="btn btn-danger btn-sm del-user-btn">Delete</button>' : ''}
+          </td>
+        `;
+
+        const toggleBtn = tr.querySelector('.toggle-pill');
+        if (toggleBtn && isMgmt) {
+          toggleBtn.addEventListener('click', () => {
+            const nextVal = toggleBtn.dataset.access === '1' ? '0' : '1';
+            toggleBtn.dataset.access = nextVal;
+            toggleBtn.textContent = nextVal === '1' ? 'ON' : 'OFF';
+            toggleBtn.className = `toggle-pill ${nextVal === '1' ? 'toggle-on' : 'toggle-off'}`;
+          });
+        }
+
+        tr.querySelector('.save-user-btn').addEventListener('click', async () => {
+          const payload = {
+            username: tr.querySelector('[data-field="username"]').value,
+            name: tr.querySelector('[data-field="name"]').value,
+            role: tr.querySelector('[data-field="role"]').value,
+            department: tr.querySelector('[data-field="department"]').value,
+            password: tr.querySelector('[data-field="password"]').value,
+            access: toggleBtn ? toggleBtn.dataset.access === '1' : true
+          };
+          const saveRes = await fetch(`/api/users/${u.id}`, {
+            method: 'PUT',
+            headers: authHeaders(),
+            body: JSON.stringify(payload)
+          });
+          const saveData = await saveRes.json();
+          alert(saveRes.ok ? 'Saved!' : (saveData.error || 'Error'));
+          renderUsersTable();
+        });
+
+        const delBtn = tr.querySelector('.del-user-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`Delete ${u.username}?`)) return;
+            const delRes = await fetch(`/api/users/${u.id}`, {
+              method: 'DELETE',
+              headers: authHeaders()
+            });
+            if (delRes.ok) renderUsersTable();
+          });
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Events
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.textContent = '';
+      const username = document.getElementById('login-username').value;
+      const password = document.getElementById('login-password').value;
+
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        loginError.textContent = data.error || 'Login failed';
+        return;
+      }
+
+      state.token = data.token;
+      state.user = data.user;
+      localStorage.setItem('portal_token', state.token);
+      showApp();
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST', headers: authHeaders() });
+      state.token = '';
+      state.user = null;
+      localStorage.removeItem('portal_token');
+      if (state.eventSource) state.eventSource.close();
+      appScreen.style.display = 'none';
+      loginScreen.style.display = 'flex';
+    });
+
+    document.querySelectorAll('.dept-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.mode === 'accounts') {
+          settingsModal.classList.add('open');
+          renderUsersTable();
+          return;
+        }
+        if (tab.dataset.mode === 'overview') {
+          selectDepartmentTab('Administration');
+          return;
+        }
+        if (tab.dataset.dept) {
+          selectDepartmentTab(tab.dataset.dept);
+        }
+      });
+    });
+
+    document.getElementById('open-settings-btn').addEventListener('click', () => {
+      settingsModal.classList.add('open');
+      renderUsersTable();
+    });
+
+    document.getElementById('close-settings-btn').addEventListener('click', () => {
+      settingsModal.classList.remove('open');
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        username: document.getElementById('reg-username').value,
+        name: document.getElementById('reg-name').value,
+        role: document.getElementById('reg-role').value,
+        department: document.getElementById('reg-dept').value,
+        password: document.getElementById('reg-password').value,
+        access: true
+      };
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(body)
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        alert(out.error || 'Register failed');
+        return;
+      }
+      e.target.reset();
+      renderUsersTable();
+    });
+
+    async function showApp() {
+      loginScreen.style.display = 'none';
+      appScreen.style.display = 'flex';
+      applyRolePermissions();
+      connectSSE();
+    }
+
+    (async function init() {
+      const ok = await loadMe();
+      if (ok) {
+        showApp();
+      }
+    })();
+  </script>
+</body>
+</html>

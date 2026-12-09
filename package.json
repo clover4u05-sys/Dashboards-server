@@ -1,0 +1,13 @@
+{
+  "name": "multi-dashboard-cloud-app",
+  "version": "1.0.0",
+  "description": "Role-based multi-department dashboard with live SSE updates and account management",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}

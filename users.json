@@ -1,0 +1,92 @@
+[
+  {
+    "id": "u-mgmt",
+    "username": "mgmt",
+    "name": "Executive Management",
+    "role": "Management",
+    "department": "ALL",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-hod-admin",
+    "username": "hod_admin",
+    "name": "Admin HOD",
+    "role": "HOD",
+    "department": "Administration",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-hod-hr",
+    "username": "hod_hr",
+    "name": "HR HOD",
+    "role": "HOD",
+    "department": "HR",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-hod-pay",
+    "username": "hod_payment",
+    "name": "Payment HOD",
+    "role": "HOD",
+    "department": "Payment",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-staff-admin",
+    "username": "staff_admin",
+    "name": "Admin Staff",
+    "role": "Staff",
+    "department": "Administration",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-staff-hr",
+    "username": "staff_hr",
+    "name": "HR Staff",
+    "role": "Staff",
+    "department": "HR",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-staff-pay",
+    "username": "staff_payment",
+    "name": "Payment Staff",
+    "role": "Staff",
+    "department": "Payment",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-yoon",
+    "username": "yoon",
+    "name": "Yoon Mya",
+    "role": "Management",
+    "department": "ALL",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-hlahla",
+    "username": "hla hla",
+    "name": "Hla Thuzar",
+    "role": "Management",
+    "department": "ALL",
+    "password": "123",
+    "access": true
+  },
+  {
+    "id": "u-thaw",
+    "username": "thaw",
+    "name": "Thaw Thaw",
+    "role": "Staff",
+    "department": "Administration",
+    "password": "123",
+    "access": true
+  }
+]
