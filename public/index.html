@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Department Operations Portal</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+- { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
 
     /* Login Screen */
@@ -53,6 +53,7 @@
     .btn-success { background: #16a34a; color: #fff; }
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-icon { padding: 5px 8px; font-size: 15px; line-height: 1; justify-content: center; }
     .error-text { color: #dc2626; font-size: 13px; margin-top: 8px; min-height: 18px; }
 
     /* App Shell */
@@ -105,11 +106,6 @@
       color: #ffffff;
       border-color: #2563eb;
     }
-    .dept-tab[data-tab-index="2"],
-    .dept-tab[data-tab-index="3"],
-    .dept-tab[data-tab-index="5"] {
-      /* Staff role will get .staff-hidden class */
-    }
     .staff-hidden { display: none !important; }
 
     /* Frame Container */
@@ -155,13 +151,47 @@
     }
     .register-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 10px;
+      align-items: end;
       background: #f8fafc;
       padding: 14px;
       border-radius: 8px;
       border: 1px solid #e2e8f0;
       margin-bottom: 18px;
+    }
+    .register-grid > div {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .register-grid label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      white-space: nowrap;
+    }
+    .register-grid input,
+    .register-grid select {
+      width: 100%;
+      height: 36px;
+      padding: 6px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+    .register-submit-btn {
+      width: 100%;
+      height: 36px;
+      justify-content: center;
+      padding: 0 12px;
+    }
+    @media (max-width: 820px) {
+      .register-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
@@ -209,18 +239,16 @@
         <span class="badge" id="last-sync-text">Sync: Ready</span>
       </div>
       <div class="top-actions">
-        <button class="btn btn-secondary btn-sm" id="open-settings-btn">Account Setting</button>
+        <button class="btn btn-secondary btn-icon" id="open-settings-btn" title="Account Setting" aria-label="Account Setting">⚙️</button>
         <button class="btn btn-danger btn-sm" id="logout-btn">Logout</button>
       </div>
     </header>
 
     <!-- Department Tab Bar -->
     <nav class="dept-tabbar" id="dept-tabbar">
-      <button class="dept-tab" data-tab-index="1" data-dept="Administration" data-src="/AdministrationDashboard.html">1. Administration</button>
-      <button class="dept-tab" data-tab-index="2" data-dept="HR" data-src="/HRDashboard.html">2. HR</button>
-      <button class="dept-tab" data-tab-index="3" data-dept="Payment" data-src="/PaymentDashboard.html">3. Payment</button>
-      <button class="dept-tab" data-tab-index="4" data-mode="overview">4. All Dept Overview</button>
-      <button class="dept-tab" data-tab-index="5" data-mode="accounts">5. Account Setting</button>
+      <button class="dept-tab" data-tab-index="1" data-dept="Administration" data-src="/AdministrationDashboard.html">Administration</button>
+      <button class="dept-tab" data-tab-index="2" data-dept="HR" data-src="/HRDashboard.html">HR</button>
+      <button class="dept-tab" data-tab-index="3" data-dept="Payment" data-src="/PaymentDashboard.html">Payment</button>
     </nav>
 
     <main class="frame-wrap">
@@ -241,15 +269,15 @@
         <h4>Register New Account</h4>
         <form class="register-grid" id="register-form">
           <div>
-            <label>Username</label>
+            <label for="reg-username">Username</label>
             <input type="text" id="reg-username" required />
           </div>
           <div>
-            <label>Name</label>
+            <label for="reg-name">Name</label>
             <input type="text" id="reg-name" required />
           </div>
           <div>
-            <label>Role</label>
+            <label for="reg-role">Role</label>
             <select id="reg-role">
               <option value="Staff">Staff</option>
               <option value="HOD">HOD</option>
@@ -257,7 +285,7 @@
             </select>
           </div>
           <div>
-            <label>Department</label>
+            <label for="reg-dept">Department</label>
             <select id="reg-dept">
               <option value="Administration">Administration</option>
               <option value="HR">HR</option>
@@ -266,11 +294,11 @@
             </select>
           </div>
           <div>
-            <label>Password</label>
+            <label for="reg-password">Password</label>
             <input type="text" id="reg-password" required />
           </div>
-          <div style="display:flex;align-items:flex-end;">
-            <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">Register</button>
+          <div>
+            <button type="submit" class="btn btn-success register-submit-btn">Register</button>
           </div>
         </form>
       </div>
@@ -308,6 +336,24 @@
     const dashFrame = document.getElementById('dash-frame');
     const settingsModal = document.getElementById('settings-modal');
 
+    function stripLeadingTabNumbersInFrame() {
+      try {
+        const doc = dashFrame.contentDocument || (dashFrame.contentWindow && dashFrame.contentWindow.document);
+        if (!doc) return;
+        const candidates = doc.querySelectorAll('button, [role="tab"], .tab, .nav-tab, .sub-tab, a');
+        candidates.forEach((el) => {
+          if (el.children.length === 0 && typeof el.textContent === 'string') {
+            const cleaned = el.textContent.replace(/^\s*\d+\.\s*/, '');
+            if (cleaned !== el.textContent) {
+              el.textContent = cleaned;
+            }
+          }
+        });
+      } catch (err) {
+        // Ignore cross-origin/frame timing errors
+      }
+    }
+
     function authHeaders() {
       return {
         'Content-Type': 'application/json',
@@ -340,15 +386,13 @@
         const dept = t.dataset.dept;
 
         if (u.role === 'Staff') {
-          // Staff: hide tabs 2, 3, 5 and only allow own department
-          if ([2, 3, 5].includes(idx)) {
+          if ([2, 3].includes(idx)) {
             t.classList.add('staff-hidden');
           }
           if (dept && dept !== u.department) {
             t.classList.add('staff-hidden');
           }
         } else if (u.role === 'HOD') {
-          // HOD: full tabs available; restrict other department tabs if desired
           if (dept && dept !== u.department) {
             t.classList.add('staff-hidden');
           }
@@ -391,18 +435,20 @@
       const currentFramePath = new URL(dashFrame.src || 'about:blank', location.origin).pathname;
       if (currentFramePath !== src) {
         dashFrame.onload = () => {
+          stripLeadingTabNumbersInFrame();
           dashFrame.contentWindow.postMessage(syncPayload, '*');
-          // Also ask child dashboard to hide tab indices 2, 3, 5 if Staff
           dashFrame.contentWindow.postMessage(
-            { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3, 5] },
+            { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3] },
             '*'
           );
+          setTimeout(stripLeadingTabNumbersInFrame, 150);
         };
         dashFrame.src = src;
       } else {
+        stripLeadingTabNumbersInFrame();
         dashFrame.contentWindow.postMessage(syncPayload, '*');
         dashFrame.contentWindow.postMessage(
-          { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3, 5] },
+          { type: 'APPLY_ROLE_TABS', role: state.user.role, hideTabs: [2, 3] },
           '*'
         );
       }
@@ -572,15 +618,6 @@
 
     document.querySelectorAll('.dept-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
-        if (tab.dataset.mode === 'accounts') {
-          settingsModal.classList.add('open');
-          renderUsersTable();
-          return;
-        }
-        if (tab.dataset.mode === 'overview') {
-          selectDepartmentTab('Administration');
-          return;
-        }
         if (tab.dataset.dept) {
           selectDepartmentTab(tab.dataset.dept);
         }

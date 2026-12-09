@@ -13,7 +13,42 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+// Map CamelCase / alternate dashboard URLs to actual files in PUBLIC_DIR
+const DASHBOARD_ALIASES = {
+  '/AdministrationDashboard.html': 'administration-dashboard.html',
+  '/administrationDashboard.html': 'administration-dashboard.html',
+  '/HRDashboard.html': 'hr-dashboard.html',
+  '/hrDashboard.html': 'hr-dashboard.html',
+  '/PaymentDashboard.html': 'payment-dashboard.html',
+  '/paymentDashboard.html': 'payment-dashboard.html'
+};
+
+app.get(Object.keys(DASHBOARD_ALIASES), (req, res, next) => {
+  const targetFile = DASHBOARD_ALIASES[req.path];
+  if (!targetFile) return next();
+
+  const filePath = path.join(PUBLIC_DIR, targetFile);
+  if (fs.existsSync(filePath)) {
+    return res.sendFile(filePath);
+  }
+  return res
+    .status(404)
+    .send(`Missing ${targetFile}. Expected at: ${filePath}`);
+});
+
 app.use(express.static(PUBLIC_DIR));
+
+// Explicit root route so localhost:3000 always loads public/index.html
+app.get('/', (req, res) => {
+  const indexPath = path.join(PUBLIC_DIR, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return res
+    .status(404)
+    .send(`Missing public/index.html. Expected at: ${indexPath}`);
+});
 
 // Active sessions in memory (token -> user)
 const sessions = new Map();
@@ -53,7 +88,6 @@ function getAuthUser(req) {
   const session = sessions.get(token);
   if (!session) return null;
 
-  // Refresh user state from users.json so password/access/role edits apply immediately
   const users = readJson(USERS_FILE, []);
   const latestUser = users.find((u) => u.id === session.userId);
   if (!latestUser || !latestUser.access) return null;
@@ -136,7 +170,7 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-// Account management: list users (Management can manage all; HOD/Staff can read own account)
+// Account management: list users
 app.get('/api/users', requireAuth, (req, res) => {
   const users = readJson(USERS_FILE, []);
   if (req.user.role === 'Management') {
@@ -179,7 +213,7 @@ app.post('/api/users', requireAuth, (req, res) => {
   res.status(201).json({ user: newUser });
 });
 
-// Update existing user (Management can update any user; non-Management can change own password/name)
+// Update existing user
 app.put('/api/users/:id', requireAuth, (req, res) => {
   const { id } = req.params;
   const users = readJson(USERS_FILE, []);
@@ -295,7 +329,6 @@ app.post('/api/data/:department', requireAuth, (req, res) => {
 
   writeJson(DATA_FILE, allData);
 
-  // Notify all connected browsers to auto-update
   broadcastEvent('data-updated', {
     department: dept,
     updatedAt: allData[dept].updatedAt,
